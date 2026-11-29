@@ -524,6 +524,41 @@ describe('LifeGame.vue', () => {
       }
     })
 
+    it('pauses a running simulation and keeps the copied link', async () => {
+      stubClipboard(vi.fn().mockResolvedValue(undefined))
+      const wrapper = mountLifeGame()
+      try {
+        await wrapper
+          .findAll('button')
+          .find((b) => b.text() === 'Start')!
+          .trigger('click')
+        await wrapper
+          .findAll('button')
+          .find((b) => b.text() === 'Copy link')!
+          .trigger('click')
+        await flushPromises()
+        const hash = window.location.hash
+        expect(hash).not.toBe('')
+        // The button is back to Start and no generation is pending
+        expect(
+          wrapper.findAll('button').find((b) => b.text() === 'Start'),
+        ).toBeDefined()
+        expect(vi.getTimerCount()).toBe(0)
+
+        // Default interval is 1.0s; nothing changes after it passes
+        vi.advanceTimersByTime(1000)
+        await wrapper.vm.$nextTick()
+        expect(wrapper.text()).toContain('Generation: 0')
+        expect(window.location.hash).toBe(hash)
+        expect(wrapper.find('.copy-message').text()).toBe(
+          'Link copied to the clipboard.',
+        )
+      } finally {
+        wrapper.unmount()
+        delete (navigator as { clipboard?: unknown }).clipboard
+      }
+    })
+
     it('drops the hash once the shared board is edited', async () => {
       window.history.replaceState(null, '', '/?x=1#w=4&h=3&c=QuA')
       const wrapper = mountLifeGame()

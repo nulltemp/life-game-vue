@@ -14,22 +14,24 @@
         @pointerdown="startPaint"
         @pointermove="continuePaint"
         @keydown="moveFocus"
+        @click="toggleByKeyboard"
+        @focusin="onCellFocus"
       >
+        <!-- Up to 100×100 cells, so their click/focus handlers are
+             delegated to .map instead of being bound on every cell -->
         <template v-for="(dataList, i) in dataMap" :key="i">
-          <template v-for="(data, j) in dataList" :key="j">
-            <button
-              type="button"
-              class="box"
-              :data-i="i"
-              :data-j="j"
-              :class="data === 1 ? 'live' : 'death'"
-              :aria-pressed="data === 1 ? 'true' : 'false'"
-              :aria-label="`Row ${i + 1}, column ${j + 1}`"
-              :tabindex="i === focusedCell[0] && j === focusedCell[1] ? 0 : -1"
-              @click="toggleByKeyboard($event, i, j)"
-              @focus="focusCell = [i, j]"
-            ></button>
-          </template>
+          <button
+            v-for="(data, j) in dataList"
+            :key="j"
+            type="button"
+            class="box"
+            :data-i="i"
+            :data-j="j"
+            :class="data === 1 ? 'live' : 'death'"
+            :aria-pressed="data === 1 ? 'true' : 'false'"
+            :aria-label="`Row ${i + 1}, column ${j + 1}`"
+            :tabindex="i === focusedCell[0] && j === focusedCell[1] ? 0 : -1"
+          ></button>
         </template>
       </div>
       <v-row>
@@ -118,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, toRaw, watch } from 'vue'
 import { isSameGrid, nextGeneration } from '@/utils/life'
 import { cellsOnLine, type Cell } from '@/utils/line'
 import { decodeBoard, encodeBoard } from '@/utils/share'
@@ -294,11 +296,25 @@ const moveFocus = (event: KeyboardEvent) => {
 
 // Pointer presses already toggled the cell on pointerdown, so only handle
 // clicks without a pointer (detail 0): Enter/Space, or a screen reader
-const toggleByKeyboard = (event: MouseEvent, i: number, j: number) => {
+// (delegated from .map, so the cell comes from the event target)
+const toggleByKeyboard = (event: MouseEvent) => {
   if (event.detail !== 0) {
     return
   }
+  const cell = cellOf(event.target)
+  if (!cell) {
+    return
+  }
+  const [i, j] = cell
   paintCell(i, j, dataMap.value[i][j] === 1 ? 0 : 1)
+}
+
+// Delegated from .map: remember the focused cell for the roving tabindex
+const onCellFocus = (event: FocusEvent) => {
+  const cell = cellOf(event.target)
+  if (cell) {
+    focusCell.value = cell
+  }
 }
 
 // Listen on window so releasing the pointer outside the board also ends it
@@ -375,8 +391,11 @@ let timerId: ReturnType<typeof setTimeout> | null = null
 // Advances one generation. Returns false (and leaves the board and counter
 // as they are) if the board no longer changes (all dead or only still lifes)
 const step = (): boolean => {
-  const next = nextGeneration(dataMap.value)
-  if (isSameGrid(next, dataMap.value)) {
+  // Compute on the raw arrays: reading 10,000 cells and their neighbors
+  // through the reactive proxy (and tracking each read) is much slower
+  const current = toRaw(dataMap.value)
+  const next = nextGeneration(current)
+  if (isSameGrid(next, current)) {
     isUnchanging.value = true
     return false
   }

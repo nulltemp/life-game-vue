@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A glider on a 3x3 Game of Life grid; 2 units = 1px at 16px -->
+  <rect width="32" height="32" rx="6" fill="#ffffff"/>
+  <g fill="#d3e3f6">
+    <rect x="2" y="2" width="8" height="8" rx="1"/>
+    <rect x="22" y="2" width="8" height="8" rx="1"/>
+    <rect x="2" y="12" width="8" height="8" rx="1"/>
+    <rect x="12" y="12" width="8" height="8" rx="1"/>
+  </g>
+  <g fill="#1976d2">
+    <rect x="12" y="2" width="8" height="8" rx="1"/>
+    <rect x="22" y="12" width="8" height="8" rx="1"/>
+    <rect x="2" y="22" width="8" height="8" rx="1"/>
+    <rect x="12" y="22" width="8" height="8" rx="1"/>
+    <rect x="22" y="22" width="8" height="8" rx="1"/>
+  </g>
+</svg>

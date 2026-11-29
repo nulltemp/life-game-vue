@@ -507,6 +507,10 @@ const boardChanged = () => {
 }
 
 const copyLink = async () => {
+  // Share the board as it is now and keep it there: a running simulation
+  // would otherwise change it at the next generation, clearing the message
+  // and the hash (boardChanged) and moving on from the board that was shared
+  stopStatus()
   const hash = encodeBoard(dataMap.value)
   const { origin, pathname, search } = window.location
   const url = `${origin}${pathname}${search}#${hash}`

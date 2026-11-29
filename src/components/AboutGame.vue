@@ -22,7 +22,8 @@
         </li>
         <li>
           With the keyboard, Tab to the board, move between cells with the arrow
-          keys, and press Enter or Space to toggle a cell.
+          keys (Home/End, Ctrl+Home/End for the corners), and press Enter or
+          Space to toggle a cell.
         </li>
         <li>Use Random to fill the board, or Clear to start over.</li>
         <li>
@@ -30,13 +31,21 @@
           resets the generation counter.
         </li>
         <li>
-          Press Copy link to copy a link to the current board; opening it brings
-          the board back, so you can share a pattern or keep it. Changing the
-          board afterwards removes the link from the address bar, so press Copy
-          link again to share the new board.
+          Set the generation interval with the slider (0.1s to 1.0s); a change
+          applies to the next generation.
+        </li>
+        <li>
+          Press Copy link to copy a link to the current board (it pauses a
+          running simulation). The link is also put into the address bar, so
+          reloading keeps the board until you change it, which removes it from
+          the address bar again; opening the link brings the board back, so you
+          can share a pattern or keep it.
         </li>
         <li>Press Start to run the simulation and Stop to pause it.</li>
-        <li>Press Step to advance one generation at a time.</li>
+        <li>
+          Press Step to advance one generation at a time (it pauses a running
+          simulation).
+        </li>
         <li>
           The simulation stops by itself once the board stops changing, and a
           message says so (Start and Step show it too on such a board).

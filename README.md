@@ -8,7 +8,7 @@ A modern implementation of Conway's Game of Life using Vue 3, Vuetify, and TypeS
 
 - **Interactive Grid**: Click cells to toggle their state (alive/dead), or drag to draw/erase several at once
 - **Keyboard Support**: Tab to the board, move between cells with the arrow keys (Home/End, Ctrl+Home/End for the corners), and toggle a cell with Enter or Space
-- **Dynamic Resizing**: Adjust grid height and width (up to 100 × 100)
+- **Dynamic Resizing**: Adjust grid height and width (up to 100 × 100; resizing pauses a running simulation)
 - **Simulation Controls**: Start/Stop the evolution with a customizable generation interval, or Step one generation at a time
 - **Random / Clear**: Fill the board randomly or start over with an empty one
 - **Share Link**: Copy a link that carries the current board in its URL hash (pausing a running simulation), and open it to get the board back
@@ -23,7 +23,7 @@ A modern implementation of Conway's Game of Life using Vue 3, Vuetify, and TypeS
 - Click a cell to toggle it between alive (blue) and dead, or drag across the board to draw (starting on a live cell erases instead). The board's colors follow the light/dark theme.
 - With the keyboard, Tab to the board, move between cells with the arrow keys (Home/End, Ctrl+Home/End for the corners), and press Enter or Space to toggle a cell.
 - Use Random to fill the board, or Clear to start over.
-- Change Height and Width to resize the grid (up to 100 × 100); this resets the generation counter.
+- Change Height and Width to resize the grid (up to 100 × 100); this resets the generation counter and pauses a running simulation.
 - Set the generation interval with the slider (0.1s to 1.0s); a change applies to the next generation.
 - Press Copy link to copy a link to the current board (it pauses a running simulation; the link is also put into the address bar, so reloading keeps it until you change the board, which removes it from the address bar again); opening the link brings the board back.
 - Press Start to run the simulation and Stop to pause it.

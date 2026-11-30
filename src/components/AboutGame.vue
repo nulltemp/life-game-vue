@@ -28,7 +28,7 @@
         <li>Use Random to fill the board, or Clear to start over.</li>
         <li>
           Change Height and Width to resize the grid (up to 100 × 100); this
-          resets the generation counter.
+          resets the generation counter and pauses a running simulation.
         </li>
         <li>
           Set the generation interval with the slider (0.1s to 1.0s); a change

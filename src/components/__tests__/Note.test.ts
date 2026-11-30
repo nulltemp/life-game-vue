@@ -27,6 +27,16 @@ describe('Note.vue', () => {
       expect(anchor!.attributes('href')).toBe(href)
       expect(anchor!.attributes('target')).toBe('_blank')
       expect(anchor!.attributes('rel')?.split(/\s+/)).toContain('noopener')
+      // Says it opens in a new tab: hidden text for screen readers (#72)...
+      const srOnly = anchor!.find('.d-sr-only')
+      expect(srOnly.exists(), text).toBe(true)
+      expect(srOnly.text()).toBe('(opens in a new tab)')
+      expect(anchor!.text()).toContain('opens in a new tab')
+      // ...and an icon that screen readers skip
+      const icon = anchor!.find('.v-icon')
+      expect(icon.exists(), text).toBe(true)
+      expect(icon.attributes('aria-hidden')).toBe('true')
+      expect(icon.find('svg path').attributes('d')).toBeTruthy()
     }
 
     wrapper.unmount()

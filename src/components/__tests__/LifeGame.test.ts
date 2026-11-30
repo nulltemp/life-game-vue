@@ -17,10 +17,16 @@ globalThis.ResizeObserver ??= class {
 
 const UNCHANGING = 'The board is no longer changing.'
 
-const mountLifeGame = () =>
-  mount(LifeGame, {
+const mountLifeGame = () => {
+  const wrapper = mount(LifeGame, {
     global: { plugins: [createVuetify()] },
   })
+  // The Pattern select's (closed) menu registers with Vuetify's overlay stack
+  // through a 0ms setTimeout on mount; run it now, so getTimerCount() only
+  // counts the simulation loop's timer
+  vi.runOnlyPendingTimers()
+  return wrapper
+}
 
 const liveIndexes = (wrapper: ReturnType<typeof mountLifeGame>) =>
   wrapper
@@ -694,6 +700,124 @@ describe('LifeGame.vue', () => {
         expect(wrapper.find('.copy-message').text()).toContain("Couldn't copy")
       } finally {
         delete (navigator as { clipboard?: unknown }).clipboard
+      }
+    })
+  })
+
+  describe('wrap edges', () => {
+    const wrapSwitch = (wrapper: ReturnType<typeof mountLifeGame>) =>
+      wrapper.find<HTMLInputElement>('.v-switch input[type="checkbox"]')
+
+    it('labels the switch and starts off', () => {
+      const wrapper = mountLifeGame()
+      const input = wrapSwitch(wrapper)
+      expect(input.element.checked).toBe(false)
+      const label = wrapper.find(`label[for="${input.attributes('id')}"]`)
+      expect(label.text()).toBe('Wrap edges')
+    })
+
+    it('wraps a blinker across the edge while on, without a second loop', async () => {
+      const wrapper = mountLifeGame()
+      const button = (text: string) =>
+        wrapper.findAll('button').find((b) => b.text() === text)!
+      // A blinker standing in column 0, rows 4-6
+      await button('Clear').trigger('click')
+      for (const index of [40, 50, 60]) {
+        await wrapper.findAll('.box')[index].trigger('pointerdown')
+        window.dispatchEvent(new Event('pointerup'))
+      }
+
+      await button('Start').trigger('click')
+      // Turned on while running: the next generation already wraps
+      await wrapSwitch(wrapper).setValue(true)
+      expect(vi.getTimerCount()).toBe(1)
+      await vi.advanceTimersByTimeAsync(1000)
+      // Horizontal, through the left edge to column 9
+      expect(liveIndexes(wrapper)).toEqual([50, 51, 59])
+      expect(vi.getTimerCount()).toBe(1)
+
+      // Turned off: the cell beyond the edge no longer counts
+      await wrapSwitch(wrapper).setValue(false)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(liveIndexes(wrapper)).toEqual([])
+      expect(wrapper.text()).toContain('Generation: 2')
+    })
+
+    it('hides the "no longer changing" message when switched', async () => {
+      const wrapper = mountLifeGame()
+      const button = (text: string) =>
+        wrapper.findAll('button').find((b) => b.text() === text)!
+      await button('Clear').trigger('click')
+      await button('Step').trigger('click')
+      expect(wrapper.text()).toContain(UNCHANGING)
+      await wrapSwitch(wrapper).setValue(true)
+      expect(wrapper.text()).not.toContain(UNCHANGING)
+    })
+  })
+
+  describe('presets', () => {
+    const select = (wrapper: ReturnType<typeof mountLifeGame>, id: string) =>
+      wrapper.findComponent({ name: 'VSelect' }).setValue(id)
+    const place = (wrapper: ReturnType<typeof mountLifeGame>) =>
+      wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Place')!
+        .trigger('click')
+
+    it('labels the pattern select', () => {
+      const wrapper = mountLifeGame()
+      expect(wrapper.findComponent({ name: 'VSelect' }).text()).toContain(
+        'Pattern',
+      )
+    })
+
+    it('clears the board and places the pattern in the middle', async () => {
+      const wrapper = mountLifeGame()
+      await select(wrapper, 'blinker')
+      await place(wrapper)
+      expect(wrapper.findAll('.box')).toHaveLength(100)
+      // Rows 0-9, columns 0-9: centered on row 4, columns 3-5
+      expect(liveIndexes(wrapper)).toEqual([43, 44, 45])
+    })
+
+    it('grows a board too small for the pattern', async () => {
+      const wrapper = mountLifeGame()
+      const field = (label: string) =>
+        wrapper
+          .findAll('.v-text-field')
+          .find((f) => f.text().includes(label))!
+          .find<HTMLInputElement>('input')
+      await select(wrapper, 'gosper-glider-gun')
+      await place(wrapper)
+      // 36x9 plus a 2-cell margin on the too-small side only
+      expect(wrapper.findAll('.box')).toHaveLength(10 * 40)
+      expect(liveIndexes(wrapper)).toHaveLength(36)
+      expect(field('Height').element.value).toBe('10')
+      expect(field('Width').element.value).toBe('40')
+    })
+
+    it('stops the simulation, resets the counter and drops the shared link', async () => {
+      window.history.replaceState(null, '', '/#not-a-board')
+      try {
+        const wrapper = mountLifeGame()
+        const startButton = () =>
+          wrapper
+            .findAll('button')
+            .find((b) => /^(Start|Stop)$/.test(b.text()))!
+        await startButton().trigger('click')
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(wrapper.text()).toContain('Generation: 1')
+
+        await select(wrapper, 'pulsar')
+        await place(wrapper)
+        expect(startButton().text()).toBe('Start')
+        expect(vi.getTimerCount()).toBe(0)
+        expect(wrapper.text()).toContain('Generation: 0')
+        expect(window.location.hash).toBe('')
+        expect(wrapper.findAll('.box')).toHaveLength(17 * 17)
+        expect(liveIndexes(wrapper)).toHaveLength(48)
+      } finally {
+        window.history.replaceState(null, '', '/')
       }
     })
   })

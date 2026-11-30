@@ -27,6 +27,17 @@
         </li>
         <li>Use Random to fill the board, or Clear to start over.</li>
         <li>
+          Choose a pattern (such as the glider, pulsar or Gosper glider gun) and
+          press Place to clear the board and put it in the middle; a board too
+          small for it grows to fit. This resets the generation counter and
+          pauses a running simulation.
+        </li>
+        <li>
+          Turn on Wrap edges to join the opposite edges of the board, so
+          patterns leaving one side come back on the other instead of breaking
+          up at the edge (this can be switched while running).
+        </li>
+        <li>
           Change Height and Width to resize the grid (up to 100 × 100); this
           resets the generation counter and pauses a running simulation.
         </li>

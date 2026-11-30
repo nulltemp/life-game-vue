@@ -11,6 +11,8 @@ A modern implementation of Conway's Game of Life using Vue 3, Vuetify, and TypeS
 - **Dynamic Resizing**: Adjust grid height and width (up to 100 × 100; resizing pauses a running simulation)
 - **Simulation Controls**: Start/Stop the evolution with a customizable generation interval, or Step one generation at a time
 - **Random / Clear**: Fill the board randomly or start over with an empty one
+- **Preset Patterns**: Place a glider, pulsar, Gosper glider gun and other classic patterns in the middle of the board (growing it if needed)
+- **Wrap Edges**: Optionally join the opposite edges (a torus), so gliders and spaceships come back instead of breaking up at the edge
 - **Share Link**: Copy a link that carries the current board in its URL hash (pausing a running simulation), and open it to get the board back
 - **Auto-Stop**: The simulation stops by itself once the board stops changing, with a message saying so
 - **Light/Dark Theme**: The board follows the system's light/dark theme
@@ -23,6 +25,8 @@ A modern implementation of Conway's Game of Life using Vue 3, Vuetify, and TypeS
 - Click a cell to toggle it between alive (blue) and dead, or drag across the board to draw (starting on a live cell erases instead). The board's colors follow the light/dark theme.
 - With the keyboard, Tab to the board, move between cells with the arrow keys (Home/End, Ctrl+Home/End for the corners), and press Enter or Space to toggle a cell.
 - Use Random to fill the board, or Clear to start over.
+- Choose a pattern (glider, blinker, toad, beacon, pulsar, lightweight spaceship, R-pentomino or Gosper glider gun) and press Place to clear the board and put it in the middle; a board too small for it grows to fit (the pattern plus a 2-cell margin, at most 100 × 100). This resets the generation counter and pauses a running simulation.
+- Turn on Wrap edges to join the opposite edges of the board (a torus), so patterns leaving one side come back on the other instead of breaking up at the edge; it can be switched while running. A copied link carries the board only, not this setting.
 - Change Height and Width to resize the grid (up to 100 × 100); this resets the generation counter and pauses a running simulation.
 - Set the generation interval with the slider (0.1s to 1.0s); a change applies to the next generation.
 - Press Copy link to copy a link to the current board (it pauses a running simulation; the link is also put into the address bar, so reloading keeps it until you change the board, which removes it from the address bar again); opening the link brings the board back.

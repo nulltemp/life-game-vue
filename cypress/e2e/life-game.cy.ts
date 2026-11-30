@@ -386,4 +386,43 @@ describe('Life Game E2E Tests', () => {
       .should('be.visible')
       .and('have.attr', 'target', '_blank')
   })
+
+  it('should place a preset pattern, growing the board if needed', () => {
+    cy.contains('button', 'Start').click()
+    cy.contains('.v-select', 'Pattern').click()
+    cy.contains('.v-list-item', 'Gosper glider gun').click()
+    cy.contains('button', 'Place').click()
+    // 36x9 gun plus a 2-cell margin on each side of the too-small width
+    cy.get('.box').should('have.length', 10 * 40)
+    cy.get('.box.live').should('have.length', 36)
+    cy.contains('button', 'Start').should('be.visible')
+    cy.contains('Generation: 0').should('be.visible')
+    cy.contains('.v-text-field', 'Width')
+      .find('input')
+      .should('have.value', '40')
+
+    cy.contains('.v-select', 'Pattern').click()
+    cy.contains('.v-list-item', 'Pulsar').click()
+    cy.contains('button', 'Place').click()
+    // The board already fits the 13x13 pulsar on its width, so only the height grows
+    cy.get('.box').should('have.length', 17 * 40)
+    cy.get('.box.live').should('have.length', 48)
+  })
+
+  it('should wrap a glider around the edges when Wrap edges is on', () => {
+    cy.contains('.v-switch', 'Wrap edges').find('input').check()
+    cy.contains('.v-switch', 'Wrap edges').find('input').should('be.checked')
+    // On the 10x10 board the glider moves one cell diagonally every 4
+    // generations, so it is back where it started after 40
+    for (let n = 0; n < 40; n++) {
+      cy.contains('button', 'Step').click()
+    }
+    cy.contains('Generation: 40').should('be.visible')
+    cy.get('.box.live').should('have.length', 5)
+    cy.get('.box').eq(12).should('have.class', 'live')
+    cy.get('.box').eq(23).should('have.class', 'live')
+    cy.get('.box').eq(31).should('have.class', 'live')
+    cy.get('.box').eq(32).should('have.class', 'live')
+    cy.get('.box').eq(33).should('have.class', 'live')
+  })
 })

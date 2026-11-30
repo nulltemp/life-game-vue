@@ -58,6 +58,36 @@
           />
         </v-col>
       </v-row>
+      <v-row>
+        <v-col cols="12" sm="8">
+          <v-select
+            v-model="selectedPatternId"
+            :items="patternItems"
+            item-title="name"
+            item-value="id"
+            label="Pattern"
+            variant="outlined"
+            hide-details
+          />
+        </v-col>
+        <v-col cols="12" sm="4">
+          <v-btn
+            @click="placeSelectedPattern"
+            height="56"
+            variant="outlined"
+            block
+          >
+            Place
+          </v-btn>
+        </v-col>
+      </v-row>
+      <v-switch
+        v-model="wrapEdges"
+        label="Wrap edges"
+        color="primary"
+        hide-details
+        class="mb-2"
+      />
       <div class="mb-4">
         <div id="interval-slider-label">
           Generation Interval: {{ intervalText }}
@@ -121,6 +151,7 @@
 import { computed, onMounted, onUnmounted, ref, toRaw, watch } from 'vue'
 import { isSameGrid, nextGeneration } from '@/utils/life'
 import { cellsOnLine, type Cell } from '@/utils/line'
+import { findPattern, PATTERNS, placePattern } from '@/utils/patterns'
 import { decodeBoard, encodeBoard } from '@/utils/share'
 
 const dataMap = ref([
@@ -388,13 +419,24 @@ const UNCHANGING_MESSAGE = 'The board is no longer changing.'
 const isUnchanging = ref(false)
 let timerId: ReturnType<typeof setTimeout> | null = null
 
+// Wrap edges: the board becomes a torus (see countNeighbors in
+// src/utils/life.ts). step() reads it every generation, so switching it while
+// running applies to the next generation without touching the timer. It isn't
+// a board change (the copied link still matches the board; the link doesn't
+// carry this setting), but whether the board still changes may differ, so the
+// "no longer changing" message goes away
+const wrapEdges = ref(false)
+watch(wrapEdges, () => {
+  isUnchanging.value = false
+})
+
 // Advances one generation. Returns false (and leaves the board and counter
 // as they are) if the board no longer changes (all dead or only still lifes)
 const step = (): boolean => {
   // Compute on the raw arrays: reading 10,000 cells and their neighbors
   // through the reactive proxy (and tracking each read) is much slower
   const current = toRaw(dataMap.value)
-  const next = nextGeneration(current)
+  const next = nextGeneration(current, wrapEdges.value)
   if (isSameGrid(next, current)) {
     isUnchanging.value = true
     return false
@@ -436,7 +478,9 @@ const changeStartStatus = () => {
   // The first generation comes after one interval too, like every later one.
   // A board that wouldn't change stops at once, so Start still shows why
   // nothing happens instead of waiting out the interval first
-  if (isSameGrid(nextGeneration(dataMap.value), dataMap.value)) {
+  if (
+    isSameGrid(nextGeneration(dataMap.value, wrapEdges.value), dataMap.value)
+  ) {
     isUnchanging.value = true
     stopStatus()
     return
@@ -482,6 +526,28 @@ const clear = () => {
       dataMap.value[i][j] = 0
     }
   }
+  generation.value = 0
+}
+
+// Presets: placing one clears the board and puts the pattern in the middle,
+// like Clear followed by drawing it. A board too small for the pattern grows
+// to fit it with a small margin (see boardSizeFor in src/utils/patterns.ts);
+// a larger board keeps its size
+const patternItems = [...PATTERNS]
+const selectedPatternId = ref(PATTERNS[0].id)
+
+const placeSelectedPattern = () => {
+  const pattern = findPattern(selectedPatternId.value)
+  if (!pattern) {
+    return
+  }
+  stopStatus()
+  isUnchanging.value = false
+  boardChanged()
+  const board = placePattern(pattern, dataMap.value.length, columns.value)
+  dataMap.value = board
+  height.value = board.length
+  width.value = board[0].length
   generation.value = 0
 }
 

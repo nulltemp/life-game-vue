@@ -245,6 +245,45 @@ describe('LifeGame.vue', () => {
   })
 
   it.each(['Height', 'Width'])(
+    'keeps running when %s is focused, and pauses once it resizes the grid',
+    async (label) => {
+      const wrapper = mountLifeGame()
+      const startButton = () =>
+        wrapper.findAll('button').find((b) => /^(Start|Stop)$/.test(b.text()))!
+      const input = wrapper
+        .findAll('.v-text-field')
+        .find((field) => field.text().includes(label))!
+        .find('input')
+
+      await startButton().trigger('click')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(wrapper.text()).toContain('Generation: 1')
+
+      // Tabbing through or clicking into the field doesn't stop it
+      await input.trigger('focus')
+      await input.trigger('blur')
+      expect(startButton().text()).toBe('Stop')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(wrapper.text()).toContain('Generation: 2')
+
+      // Neither does committing the current size again
+      await input.trigger('focus')
+      await input.setValue('10')
+      expect(startButton().text()).toBe('Stop')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(wrapper.text()).toContain('Generation: 3')
+
+      // A real resize pauses it, like Random and Clear
+      await input.setValue('12')
+      expect(wrapper.findAll('.box')).toHaveLength(120)
+      expect(startButton().text()).toBe('Start')
+      expect(vi.getTimerCount()).toBe(0)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(wrapper.text()).toContain('Generation: 0')
+    },
+  )
+
+  it.each(['Height', 'Width'])(
     'keeps the grid and restores the size when %s is left blank',
     async (label) => {
       const wrapper = mountLifeGame()

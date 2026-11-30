@@ -43,6 +43,22 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box').should('have.length', 25) // 5x5 grid
   })
 
+  it('should keep running when a size input is focused and pause on a resize', () => {
+    cy.contains('button', 'Start').click()
+    cy.contains('.v-text-field', 'Width').find('input').as('width')
+    cy.get('@width').focus()
+    cy.get('@width').blur()
+    cy.contains('button', 'Stop').should('be.visible')
+    cy.contains('Generation: 1').should('be.visible')
+
+    cy.get('@width').clear()
+    cy.get('@width').type('12')
+    cy.get('@width').blur()
+    cy.get('.box').should('have.length', 120)
+    cy.contains('button', 'Start').should('be.visible')
+    cy.contains('Generation: 0').should('be.visible')
+  })
+
   it('should keep the grid when a size input is left blank', () => {
     cy.contains('.v-text-field', 'Width').find('input').as('width')
     cy.get('@width').clear()
@@ -343,6 +359,26 @@ describe('Life Game E2E Tests', () => {
 
   it('should have working GitHub link', () => {
     cy.get('a[href*="github.com"]').should('have.attr', 'target', '_blank')
+  })
+
+  it('should say that the external links open in a new tab', () => {
+    for (const href of [
+      'https://github.com/nulltemp/life-game-vue',
+      'https://ko-fi.com/nulltemp',
+      'https://nulltemp.com/privacy/',
+    ]) {
+      cy.get(`a[href="${href}"]`).within(() => {
+        // Visually hidden text for screen readers, plus a visible icon
+        cy.get('.d-sr-only')
+          .should('have.text', '(opens in a new tab)')
+          .and('have.css', 'position', 'absolute')
+          .and('have.css', 'width', '1px')
+        cy.get('.v-icon svg')
+          .should('be.visible')
+          .closest('.v-icon')
+          .should('have.attr', 'aria-hidden', 'true')
+      })
+    }
   })
 
   it('should have working Ko-fi link', () => {

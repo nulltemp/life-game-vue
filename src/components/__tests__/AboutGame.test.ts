@@ -9,7 +9,7 @@ vi.mock('vuetify/styles', () => ({}))
 
 describe('AboutGame.vue', () => {
   // Kept in sync with README.md's "How to Play"
-  it('explains the generation interval slider and Home/End in "How to play"', () => {
+  it('explains the generation interval slider, Home/End and what pauses the simulation in "How to play"', () => {
     const wrapper = mount(AboutGame, {
       global: { plugins: [createVuetify()] },
     })
@@ -17,5 +17,7 @@ describe('AboutGame.vue', () => {
     expect(howToPlay).toContain('generation interval with the slider')
     expect(howToPlay).toContain('Home/End')
     expect(howToPlay).toContain('pauses a running simulation')
+    // Resizing pauses it too (#71)
+    expect(howToPlay).toMatch(/resize the grid[^.]*pauses a running simulation/)
   })
 })

@@ -38,7 +38,6 @@
         <v-col cols="12" md="6">
           <v-text-field
             v-model="height"
-            @focus="stopStatus()"
             label="Height"
             type="number"
             :min="MIN_SIZE"
@@ -50,7 +49,6 @@
         <v-col cols="12" md="6">
           <v-text-field
             v-model="width"
-            @focus="stopStatus()"
             label="Width"
             type="number"
             :min="MIN_SIZE"
@@ -339,13 +337,15 @@ const changeDataMapSize = () => {
   width.value = clampSize(width.value, dataMap.value[0].length)
   height.value = clampSize(height.value, dataMap.value.length)
 
-  // A resize changes the board (cells may be cut off), so restart the count
-  // like Random and Clear do; committing the same size keeps it (and the
-  // copied link, which still matches)
+  // A resize changes the board (cells may be cut off), so pause a running
+  // simulation and restart the count like Random and Clear do; committing the
+  // same size (or just focusing the field) keeps both (and the copied link,
+  // which still matches)
   if (
     width.value !== dataMap.value[0].length ||
     height.value !== dataMap.value.length
   ) {
+    stopStatus()
     generation.value = 0
     boardChanged()
   }

@@ -13,7 +13,7 @@ A modern implementation of Conway's Game of Life using Vue 3, Vuetify, and TypeS
 - **Random / Clear**: Fill the board randomly or start over with an empty one
 - **Preset Patterns**: Place a glider, pulsar, Gosper glider gun and other classic patterns in the middle of the board (growing it if needed)
 - **Wrap Edges**: Optionally join the opposite edges (a torus), so gliders and spaceships come back instead of breaking up at the edge
-- **Share Link**: Copy a link that carries the current board in its URL hash (pausing a running simulation), and open it to get the board back
+- **Share Link**: Copy a link that carries the current board and the Wrap edges setting in its URL hash (pausing a running simulation), and open it to get them back
 - **Auto-Stop**: The simulation stops by itself once the board stops changing, with a message saying so
 - **Light/Dark Theme**: The board follows the system's light/dark theme
 - **Responsive Design**: Built with Vuetify for a modern Material Design UI
@@ -26,10 +26,10 @@ A modern implementation of Conway's Game of Life using Vue 3, Vuetify, and TypeS
 - With the keyboard, Tab to the board, move between cells with the arrow keys (Home/End, Ctrl+Home/End for the corners), and press Enter or Space to toggle a cell.
 - Use Random to fill the board, or Clear to start over.
 - Choose a pattern (glider, blinker, toad, beacon, pulsar, lightweight spaceship, R-pentomino or Gosper glider gun) and press Place to clear the board and put it in the middle; a board too small for it grows to fit (the pattern plus a 2-cell margin, at most 100 × 100). This resets the generation counter and pauses a running simulation.
-- Turn on Wrap edges to join the opposite edges of the board (a torus), so patterns leaving one side come back on the other instead of breaking up at the edge; it can be switched while running. A copied link carries the board only, not this setting.
+- Turn on Wrap edges to join the opposite edges of the board (a torus), so patterns leaving one side come back on the other instead of breaking up at the edge; it can be switched while running. A copied link carries this setting along with the board.
 - Change Height and Width to resize the grid (up to 100 × 100); this resets the generation counter and pauses a running simulation.
 - Set the generation interval with the slider (0.1s to 1.0s); a change applies to the next generation.
-- Press Copy link to copy a link to the current board (it pauses a running simulation; the link is also put into the address bar, so reloading keeps it until you change the board, which removes it from the address bar again); opening the link brings the board back.
+- Press Copy link to copy a link to the current board and the Wrap edges setting (it pauses a running simulation; the link is also put into the address bar, so reloading keeps it until you change the board, which removes it from the address bar again); opening the link brings the board and the setting back.
 - Press Start to run the simulation and Stop to pause it.
 - Press Step to advance one generation at a time (it pauses a running simulation).
 - The simulation stops by itself once the board stops changing, and a message says so (Start and Step show it too on such a board).

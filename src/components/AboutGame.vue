@@ -46,11 +46,11 @@
           applies to the next generation.
         </li>
         <li>
-          Press Copy link to copy a link to the current board (it pauses a
-          running simulation). The link is also put into the address bar, so
-          reloading keeps the board until you change it, which removes it from
-          the address bar again; opening the link brings the board back, so you
-          can share a pattern or keep it.
+          Press Copy link to copy a link to the current board and the Wrap edges
+          setting (it pauses a running simulation). The link is also put into
+          the address bar, so reloading keeps the board until you change it,
+          which removes it from the address bar again; opening the link brings
+          the board and the setting back, so you can share a pattern or keep it.
         </li>
         <li>Press Start to run the simulation and Stop to pause it.</li>
         <li>

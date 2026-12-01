@@ -1,5 +1,7 @@
-// Encodes a board into a URL hash (`w=<width>&h=<height>&c=<cells>`) and back,
-// so a drawn pattern can be shared as a link. The cells are one bit each,
+// Encodes a board into a URL hash (`w=<width>&h=<height>&c=<cells>`, plus
+// `&wrap=1` when Wrap edges is on) and back, so a drawn pattern can be shared
+// as a link. Links without `wrap` (including those from before it existed)
+// load with Wrap edges off, and older versions of the page ignore the key. The cells are one bit each,
 // row-major from the top-left cell, most significant bit first, packed into
 // bytes (the last byte padded with zeros) and written as base64url without
 // padding: a 100x100 board takes about 1,700 characters. The hash is never sent
@@ -39,8 +41,17 @@ const parseSize = (value: string | null): number | null => {
   return size >= MIN_SHARE_SIZE && size <= MAX_SHARE_SIZE ? size : null
 }
 
-/** The hash (without the leading `#`) describing `grid` (rows of 0/1). */
-export const encodeBoard = (grid: number[][]): string => {
+/** A board read from a share link, with its Wrap edges setting. */
+export interface SharedBoard {
+  grid: number[][]
+  wrap: boolean
+}
+
+/**
+ * The hash (without the leading `#`) describing `grid` (rows of 0/1), with
+ * `&wrap=1` appended when `wrap` is true.
+ */
+export const encodeBoard = (grid: number[][], wrap = false): string => {
   const height = grid.length
   const width = grid[0]?.length ?? 0
   const bytes = new Uint8Array(Math.ceil((width * height) / 8))
@@ -52,15 +63,17 @@ export const encodeBoard = (grid: number[][]): string => {
       }
     }
   }
-  return `w=${width}&h=${height}&c=${toBase64Url(bytes)}`
+  const hash = `w=${width}&h=${height}&c=${toBase64Url(bytes)}`
+  return wrap ? `${hash}&wrap=1` : hash
 }
 
 /**
  * The board described by `hash` (with or without the leading `#`), or `null`
  * if it isn't a valid board: a size outside 1..100, cells of the wrong length,
- * or set padding bits.
+ * or set padding bits. `wrap` is true only for `wrap=1`; a missing or any
+ * other value means off (it never makes the board invalid).
  */
-export const decodeBoard = (hash: string): number[][] | null => {
+export const decodeBoard = (hash: string): SharedBoard | null => {
   const params = new URLSearchParams(hash.replace(/^#/, ''))
   const width = parseSize(params.get('w'))
   const height = parseSize(params.get('h'))
@@ -79,7 +92,8 @@ export const decodeBoard = (hash: string): number[][] | null => {
       return null
     }
   }
-  return Array.from({ length: height }, (_, i) =>
+  const grid = Array.from({ length: height }, (_, i) =>
     Array.from({ length: width }, (_, j) => bitAt(i * width + j)),
   )
+  return { grid, wrap: params.get('wrap') === '1' }
 }

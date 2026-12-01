@@ -11,8 +11,8 @@ describe('encodeBoard / decodeBoard', () => {
   it('round-trips a board', () => {
     const hash = encodeBoard(glider)
     expect(hash).toMatch(/^w=4&h=3&c=[A-Za-z0-9_-]+$/)
-    expect(decodeBoard(hash)).toEqual(glider)
-    expect(decodeBoard(`#${hash}`)).toEqual(glider)
+    expect(decodeBoard(hash)).toEqual({ grid: glider, wrap: false })
+    expect(decodeBoard(`#${hash}`)).toEqual({ grid: glider, wrap: false })
   })
 
   it('encodes cells row-major, most significant bit first', () => {
@@ -21,14 +21,14 @@ describe('encodeBoard / decodeBoard', () => {
   })
 
   it('round-trips a 1x1 board and a full 100x100 random board', () => {
-    expect(decodeBoard(encodeBoard([[1]]))).toEqual([[1]])
-    expect(decodeBoard(encodeBoard([[0]]))).toEqual([[0]])
+    expect(decodeBoard(encodeBoard([[1]]))?.grid).toEqual([[1]])
+    expect(decodeBoard(encodeBoard([[0]]))?.grid).toEqual([[0]])
     const big = Array.from({ length: 100 }, () =>
       Array.from({ length: 100 }, () => (Math.random() < 0.5 ? 1 : 0)),
     )
     const hash = encodeBoard(big)
     expect(hash.length).toBeLessThan(1700)
-    expect(decodeBoard(hash)).toEqual(big)
+    expect(decodeBoard(hash)?.grid).toEqual(big)
   })
 
   it('round-trips a non-square board', () => {
@@ -36,7 +36,34 @@ describe('encodeBoard / decodeBoard', () => {
       [1, 0, 1, 1, 0, 0, 0, 1, 1],
       [0, 1, 1, 0, 1, 0, 1, 0, 0],
     ]
-    expect(decodeBoard(encodeBoard(board))).toEqual(board)
+    expect(decodeBoard(encodeBoard(board))?.grid).toEqual(board)
+  })
+
+  it('round-trips the Wrap edges setting', () => {
+    expect(encodeBoard(glider, true)).toBe('w=4&h=3&c=QuA&wrap=1')
+    expect(encodeBoard(glider, false)).toBe('w=4&h=3&c=QuA')
+    expect(decodeBoard(encodeBoard(glider, true))).toEqual({
+      grid: glider,
+      wrap: true,
+    })
+    expect(decodeBoard(`#${encodeBoard(glider, true)}`)?.wrap).toBe(true)
+    expect(decodeBoard(encodeBoard(glider, false))?.wrap).toBe(false)
+    // The key's position doesn't matter
+    expect(decodeBoard('wrap=1&w=4&h=3&c=QuA')).toEqual({
+      grid: glider,
+      wrap: true,
+    })
+  })
+
+  it.each([
+    ['w=4&h=3&c=QuA', 'missing'],
+    ['w=4&h=3&c=QuA&wrap=', 'empty'],
+    ['w=4&h=3&c=QuA&wrap=0', '0'],
+    ['w=4&h=3&c=QuA&wrap=true', 'true'],
+    ['w=4&h=3&c=QuA&wrap=01', '01'],
+  ])('reads %j as Wrap edges off (%s)', (hash) => {
+    // Never a reason to reject the board itself
+    expect(decodeBoard(hash)).toEqual({ grid: glider, wrap: false })
   })
 
   it.each([
@@ -52,6 +79,7 @@ describe('encodeBoard / decodeBoard', () => {
     ['w=4&h=3&c=Qu+', 'non-base64url character'],
     ['w=4&h=3&c=QuE', 'set padding bits'],
     ['w=4&h=3&c=Q', 'impossible base64 length'],
+    ['w=4&h=3&c=Q&wrap=1', 'invalid board with wrap'],
   ])('rejects %j (%s)', (hash) => {
     expect(decodeBoard(hash)).toBeNull()
   })

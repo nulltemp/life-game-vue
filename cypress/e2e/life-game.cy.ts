@@ -337,6 +337,24 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box.live').should('have.length', 6)
   })
 
+  it('should carry Wrap edges in the link', () => {
+    cy.contains('.v-switch', 'Wrap edges').find('input').check()
+    cy.contains('button', 'Copy link').click()
+    cy.get('.copy-message').should('be.visible')
+    cy.location('hash').should('match', /^#w=10&h=10&c=[A-Za-z0-9_-]+&wrap=1$/)
+    cy.reload()
+    cy.contains('.v-switch', 'Wrap edges').find('input').should('be.checked')
+    cy.get('.box.live').should('have.length', 5)
+    // Switching it off rewrites the hash, so a reload keeps it off
+    cy.contains('.v-switch', 'Wrap edges').find('input').uncheck()
+    cy.location('hash').should('match', /^#w=10&h=10&c=[A-Za-z0-9_-]+$/)
+    cy.reload()
+    cy.contains('.v-switch', 'Wrap edges')
+      .find('input')
+      .should('not.be.checked')
+    cy.get('.box.live').should('have.length', 5)
+  })
+
   it('should drop the shared board from the URL once it is edited', () => {
     cy.visit('/#w=4&h=3&c=QuA')
     cy.get('.box').should('have.length', 12)

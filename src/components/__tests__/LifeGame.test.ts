@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import LifeGame from '@/components/LifeGame.vue'
-import { decodeBoard } from '@/utils/share'
+import { decodeBoard, encodeBoard } from '@/utils/share'
 
 // Mock CSS
 vi.mock('*.css', () => ({}))
@@ -33,6 +33,9 @@ const liveIndexes = (wrapper: ReturnType<typeof mountLifeGame>) =>
     .findAll('.box')
     .map((box, index) => (box.classes('live') ? index : -1))
     .filter((index) => index >= 0)
+
+const wrapSwitchOf = (wrapper: ReturnType<typeof mountLifeGame>) =>
+  wrapper.find<HTMLInputElement>('.v-switch input[type="checkbox"]')
 
 describe('LifeGame.vue', () => {
   beforeEach(() => {
@@ -551,7 +554,9 @@ describe('LifeGame.vue', () => {
         await flushPromises()
         const url = writeText.mock.calls[0][0] as string
         expect(window.location.hash).toBe(new URL(url).hash)
-        const board = decodeBoard(new URL(url).hash)!
+        const { grid: board, wrap } = decodeBoard(new URL(url).hash)!
+        expect(wrap).toBe(false)
+        expect(new URL(url).hash).not.toContain('wrap')
         expect(board).toHaveLength(10)
         expect(
           board.flat().flatMap((cell, index) => (cell === 1 ? [index] : [])),
@@ -686,6 +691,101 @@ describe('LifeGame.vue', () => {
       } finally {
         delete (navigator as { clipboard?: unknown }).clipboard
       }
+    })
+
+    it('loads Wrap edges from the URL hash', async () => {
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA&wrap=1')
+      const wrapper = mountLifeGame()
+      await wrapper.vm.$nextTick()
+      expect(liveIndexes(wrapper)).toEqual([1, 6, 8, 9, 10])
+      expect(wrapSwitchOf(wrapper).element.checked).toBe(true)
+      // Loading it leaves the hash as it was
+      expect(window.location.hash).toBe('#w=4&h=3&c=QuA&wrap=1')
+
+      // A link without it (opened in the same tab) turns it off again
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      await wrapper.vm.$nextTick()
+      expect(wrapSwitchOf(wrapper).element.checked).toBe(false)
+      expect(window.location.hash).toBe('#w=4&h=3&c=QuA')
+    })
+
+    it('wraps a shared torus board on the next generation', async () => {
+      // A blinker standing in column 0 of a 3x3 board: on a torus every cell
+      // has the same neighbors, so it fills the board instead of dying out
+      window.history.replaceState(
+        null,
+        '',
+        `/#${encodeBoard(
+          [
+            [1, 0, 0],
+            [1, 0, 0],
+            [1, 0, 0],
+          ],
+          true,
+        )}`,
+      )
+      const wrapper = mountLifeGame()
+      await wrapper.vm.$nextTick()
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Step')!
+        .trigger('click')
+      expect(liveIndexes(wrapper)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+    })
+
+    it('carries Wrap edges in the copied link', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      stubClipboard(writeText)
+      try {
+        const wrapper = mountLifeGame()
+        await wrapSwitchOf(wrapper).setValue(true)
+        await wrapper
+          .findAll('button')
+          .find((b) => b.text() === 'Copy link')!
+          .trigger('click')
+        await flushPromises()
+        const hash = new URL(writeText.mock.calls[0][0] as string).hash
+        expect(hash).toMatch(/&wrap=1$/)
+        expect(decodeBoard(hash)!.wrap).toBe(true)
+        expect(window.location.hash).toBe(hash)
+      } finally {
+        delete (navigator as { clipboard?: unknown }).clipboard
+      }
+    })
+
+    it('rewrites the hash when Wrap edges is switched', async () => {
+      stubClipboard(vi.fn().mockResolvedValue(undefined))
+      try {
+        window.history.replaceState(null, '', '/?x=1#w=4&h=3&c=QuA')
+        const wrapper = mountLifeGame()
+        await wrapper.vm.$nextTick()
+        await wrapper
+          .findAll('button')
+          .find((b) => b.text() === 'Copy link')!
+          .trigger('click')
+        await flushPromises()
+        expect(wrapper.find('.copy-message').exists()).toBe(true)
+
+        await wrapSwitchOf(wrapper).setValue(true)
+        expect(window.location.hash).toBe('#w=4&h=3&c=QuA&wrap=1')
+        expect(window.location.pathname + window.location.search).toBe('/?x=1')
+        // The copied link no longer matches the setting
+        expect(wrapper.find('.copy-message').exists()).toBe(false)
+        // The board itself stays
+        expect(liveIndexes(wrapper)).toEqual([1, 6, 8, 9, 10])
+
+        await wrapSwitchOf(wrapper).setValue(false)
+        expect(window.location.hash).toBe('#w=4&h=3&c=QuA')
+      } finally {
+        delete (navigator as { clipboard?: unknown }).clipboard
+      }
+    })
+
+    it('adds no hash when Wrap edges is switched without one', async () => {
+      const wrapper = mountLifeGame()
+      await wrapSwitchOf(wrapper).setValue(true)
+      expect(window.location.hash).toBe('')
     })
 
     it('says so when the clipboard is unavailable', async () => {

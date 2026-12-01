@@ -24,7 +24,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Conway's Game of Life - Play Online in Your Browser | life-game-vue</title>
-    <meta name="description" content="Play Conway's Game of Life online for free. Draw cells, randomize the board, resize the grid up to 100×100 and watch patterns like gliders and blinkers evolve generation by generation.">
+    <meta name="description" content="Play Conway's Game of Life online for free. Draw cells, place presets like the Gosper glider gun or pulsar, wrap edges into a torus and share boards by link.">
     <meta name="theme-color" content="#1976d2" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
     <link rel="canonical" href="https://life-game-vue.nulltemp.com/">
@@ -33,7 +33,7 @@
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="life-game-vue">
     <meta property="og:title" content="Conway's Game of Life - Play Online in Your Browser">
-    <meta property="og:description" content="Play Conway's Game of Life online for free. Draw cells, randomize the board and watch patterns evolve.">
+    <meta property="og:description" content="Play Conway's Game of Life online. Draw cells, place presets like the Gosper glider gun, wrap edges into a torus and share boards by link.">
     <meta property="og:url" content="https://life-game-vue.nulltemp.com/">
     <meta property="og:locale" content="en_US">
     <meta property="og:image" content="https://life-game-vue.nulltemp.com/og-image.png">
@@ -44,7 +44,7 @@
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Conway's Game of Life - Play Online in Your Browser">
-    <meta name="twitter:description" content="Play Conway's Game of Life online for free. Draw cells, randomize the board and watch patterns evolve.">
+    <meta name="twitter:description" content="Play Conway's Game of Life online. Draw cells, place presets like the Gosper glider gun, wrap edges into a torus and share boards by link.">
     <meta name="twitter:image" content="https://life-game-vue.nulltemp.com/og-image.png">
 
     <!-- Structured data -->
@@ -55,7 +55,18 @@
         "name": "Conway's Game of Life",
         "alternateName": "life-game-vue",
         "url": "https://life-game-vue.nulltemp.com/",
-        "description": "An interactive, browser-based simulator of Conway's Game of Life built with Vue 3 and Vuetify.",
+        "description": "An interactive, browser-based simulator of Conway's Game of Life built with Vue 3 and Vuetify, with preset patterns, wrap-around (torus) edges and shareable board links.",
+        "featureList": [
+          "Draw and erase cells by clicking or dragging",
+          "Keyboard operation (arrow keys, Home/End, Enter/Space)",
+          "Random fill and resizable grid up to 100×100",
+          "Preset patterns: glider, blinker, toad, beacon, pulsar, lightweight spaceship, R-pentomino, Gosper glider gun",
+          "Wrap edges (torus)",
+          "Share the board and Wrap edges setting as a link",
+          "Start, Stop, Step and adjustable generation interval",
+          "Auto-stop once the board stops changing",
+          "Light and dark theme"
+        ],
         "applicationCategory": "GameApplication",
         "operatingSystem": "Any",
         "browserRequirements": "Requires JavaScript",
@@ -70,7 +81,9 @@
     <noscript>
       <h1>Conway's Game of Life</h1>
       <p>
-        An interactive simulator of Conway's Game of Life. Please enable JavaScript to play.
+        An interactive simulator of Conway's Game of Life: draw cells, place preset patterns
+        such as the glider, pulsar and Gosper glider gun, wrap the edges into a torus and
+        share boards by link. Please enable JavaScript to play.
         Source code: <a href="https://github.com/nulltemp/life-game-vue">github.com/nulltemp/life-game-vue</a>
       </p>
     </noscript>

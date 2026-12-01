@@ -422,12 +422,24 @@ let timerId: ReturnType<typeof setTimeout> | null = null
 // Wrap edges: the board becomes a torus (see countNeighbors in
 // src/utils/life.ts). step() reads it every generation, so switching it while
 // running applies to the next generation without touching the timer. It isn't
-// a board change (the copied link still matches the board; the link doesn't
-// carry this setting), but whether the board still changes may differ, so the
-// "no longer changing" message goes away
+// a board change, but whether the board still changes may differ, so the
+// "no longer changing" message goes away. Share links carry it (`&wrap=1`,
+// see src/utils/share.ts), so a link copied before switching no longer
+// matches (the message goes), and a hash in the address bar (which always
+// matches the board: see clearShareHash) gets its `wrap` rewritten, so a
+// reload keeps both the board and the setting
 const wrapEdges = ref(false)
-watch(wrapEdges, () => {
+watch(wrapEdges, (wrap) => {
   isUnchanging.value = false
+  const shared = decodeBoard(window.location.hash)
+  if (shared && shared.wrap !== wrap) {
+    copyMessage.value = ''
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `#${encodeBoard(shared.grid, wrap)}`,
+    )
+  }
 })
 
 // Advances one generation. Returns false (and leaves the board and counter
@@ -551,17 +563,20 @@ const placeSelectedPattern = () => {
   generation.value = 0
 }
 
-// Sharing: a link to the current board carries it in the URL hash (see
-// src/utils/share.ts). Opening such a link loads that board instead of the
-// glider; an invalid hash is ignored. Opening one in a tab already on this
+// Sharing: a link to the current board carries it and the Wrap edges setting
+// in the URL hash (see src/utils/share.ts). Opening such a link loads that
+// board and setting instead of the glider; an invalid hash is ignored. Opening one in a tab already on this
 // page only changes the hash (no reload), so this also runs on hashchange
 // (copyLink's replaceState doesn't fire it)
 const loadSharedBoard = () => {
-  const board = decodeBoard(window.location.hash)
-  if (!board) {
+  const shared = decodeBoard(window.location.hash)
+  if (!shared) {
     return
   }
+  const board = shared.grid
   stopStatus()
+  // A link without `wrap` (or from before it existed) means off
+  wrapEdges.value = shared.wrap
   isUnchanging.value = false
   copyMessage.value = ''
   dataMap.value = board
@@ -596,7 +611,7 @@ const copyLink = async () => {
   // would otherwise change it at the next generation, clearing the message
   // and the hash (boardChanged) and moving on from the board that was shared
   stopStatus()
-  const hash = encodeBoard(dataMap.value)
+  const hash = encodeBoard(dataMap.value, wrapEdges.value)
   const { origin, pathname, search } = window.location
   const url = `${origin}${pathname}${search}#${hash}`
   // Keep the address bar in sync too, so a reload keeps the board (until it

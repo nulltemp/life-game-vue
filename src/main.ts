@@ -9,7 +9,17 @@ import { createVuetify } from 'vuetify'
 import { createApp } from 'vue'
 import App from './App.vue'
 
-const vuetify = createVuetify()
+const vuetify = createVuetify({
+  theme: {
+    themes: {
+      // Vuetify's light default (0.6) makes the floating labels of the
+      // Height/Width/Pattern fields #7a7a7a on white, 4.29:1, below WCAG AA's
+      // 4.5:1 (#79); 0.7 (the dark theme's default) gives #646464, about 5.9:1.
+      // Merged onto the defaults, so the other variables are unchanged
+      light: { variables: { 'medium-emphasis-opacity': 0.7 } },
+    },
+  },
+})
 
 const app = createApp(App)
 

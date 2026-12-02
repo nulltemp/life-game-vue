@@ -634,6 +634,10 @@ const copyLink = async () => {
   user-select: none;
   gap: 0px;
   margin: 0 auto 24px;
+  /* The board's edge, always visible: dead cells are the card's color, so
+     without it a dense board (no-border) with no live cells can't be seen at
+     all (#78). An outline, unlike a border, doesn't change the cells' size */
+  outline: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .box {

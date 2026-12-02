@@ -9,6 +9,11 @@ updates:
       # マイナー・パッチ更新は1つの PR にまとめる。メジャー更新（Vue・Vuetify・Vite・Vitest・Cypress など）は個別の PR になる
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 は typescript-eslint（@vue/eslint-config-typescript）と vue-tsc が未対応で、
+      # PR が Lint とビルドで失敗するため、メジャー更新を除外する（#80）。両方が対応したら外す
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

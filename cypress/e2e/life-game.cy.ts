@@ -13,6 +13,33 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box').should('have.length', 100) // 10x10 grid
   })
 
+  it('should outline the board even when it is empty and dense', () => {
+    // Over 40 cells the cells lose their borders, and dead cells are the
+    // card's color, so only the board's outline shows where it is (#78)
+    cy.contains('.v-text-field', 'Height').find('input').as('height')
+    cy.get('@height').clear()
+    cy.get('@height').type('50')
+    cy.get('@height').blur()
+    cy.contains('button', 'Clear').click()
+    cy.get('.map').should('have.class', 'no-border')
+    cy.get('.live').should('not.exist')
+    cy.get('.map')
+      .should('have.css', 'outline-style', 'solid')
+      .and('have.css', 'outline-width', '1px')
+    // The outline doesn't take space: the cells keep their size
+    cy.get('.map').then(($map) => {
+      const width = $map[0].getBoundingClientRect().width
+      cy.get('.box')
+        .first()
+        .should(($box) => {
+          expect($box[0].getBoundingClientRect().width).to.be.closeTo(
+            width / 10,
+            0.5,
+          )
+        })
+    })
+  })
+
   it('should toggle cell state on click', () => {
     // First box should be dead (white background)
     cy.get('.box').first().should('have.class', 'death')

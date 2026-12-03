@@ -1,0 +1,86 @@
+import type { AxeResults, ElementContext, RunOptions } from 'axe-core'
+
+// Automated accessibility checks (#79): axe-core on every page, in both light
+// and dark color schemes (Vuetify's theme and 404.html follow
+// prefers-color-scheme). axe-core is injected straight from node_modules rather
+// than through cypress-axe, whose peer range doesn't include Cypress 16.
+// Only the WCAG 2.0/2.1 A and AA rules run, and any violation fails the test;
+// if a rule ever has to be skipped, disable only that rule with a comment why.
+
+type AxeApi = {
+  run: (context: ElementContext, options: RunOptions) => Promise<AxeResults>
+}
+
+const PAGES = ['/', '/404.html']
+const SCHEMES = ['light', 'dark'] as const
+
+// The color scheme is emulated through the Chrome DevTools Protocol (as the
+// keyboard tests do for key events), so these run in Chromium-family browsers
+// (Electron, Chrome) only
+function emulateColorScheme(scheme: string) {
+  return Cypress.automation('remote:debugger:protocol', {
+    command: 'Emulation.setEmulatedMedia',
+    params: { features: [{ name: 'prefers-color-scheme', value: scheme }] },
+  })
+}
+
+function checkA11y() {
+  cy.readFile('node_modules/axe-core/axe.min.js').then((source: string) => {
+    cy.window().then((win) => {
+      ;(win as unknown as { eval: (code: string) => void }).eval(source)
+      const axe = (win as unknown as { axe: AxeApi }).axe
+      return cy
+        .wrap(
+          axe.run(win.document, {
+            runOnly: {
+              type: 'tag',
+              values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+            },
+          }),
+          { log: false },
+        )
+        .then((results) => {
+          const violations = (results as AxeResults).violations
+          const summary = violations.map(
+            (v) =>
+              `${v.id} (${v.impact}): ${v.help}\n` +
+              v.nodes.map((n) => `  ${n.target.join(' ')}`).join('\n'),
+          )
+          expect(violations, summary.join('\n')).to.have.length(0)
+        })
+    })
+  })
+}
+
+describe('Accessibility (axe, WCAG 2.x A/AA)', () => {
+  afterEach(() => {
+    cy.wrap(
+      Cypress.automation('remote:debugger:protocol', {
+        command: 'Emulation.setEmulatedMedia',
+        params: { features: [] },
+      }),
+      { log: false },
+    )
+  })
+
+  for (const scheme of SCHEMES) {
+    for (const path of PAGES) {
+      it(`${path} has no violations in the ${scheme} color scheme`, () => {
+        cy.wrap(emulateColorScheme(scheme), { log: false })
+        // 404.html is served by vite preview with status 200; on Cloudflare it is a 404
+        cy.visit(path)
+        cy.window().then((win) => {
+          expect(
+            win.matchMedia(`(prefers-color-scheme: ${scheme})`).matches,
+          ).to.equal(true)
+        })
+        if (path === '/') {
+          // The board is rendered and Vuetify picked the emulated theme
+          cy.get('.box').should('have.length.greaterThan', 0)
+          cy.get(`.v-theme--${scheme}`).should('exist')
+        }
+        checkA11y()
+      })
+    }
+  }
+})

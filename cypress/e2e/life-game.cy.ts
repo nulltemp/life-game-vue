@@ -402,6 +402,53 @@ describe('Life Game E2E Tests', () => {
     )
   })
 
+  // vite preview ignores _headers, so check the served file's rules instead
+  // of the response headers (#87)
+  it('should set the Cloudflare response header rules in _headers', () => {
+    cy.request('/_headers').then((response) => {
+      // Path line (unindented) -> its indented header lines
+      const rules: Record<string, string[]> = {}
+      let path: string | null = null
+      for (const line of String(response.body).split('\n')) {
+        if (/^\s*(#|$)/.test(line)) continue
+        if (/^\s/.test(line)) {
+          expect(path, `header outside a path block: ${line}`).not.to.equal(
+            null,
+          )
+          rules[path as string].push(line.trim())
+        } else {
+          path = line.trim()
+          rules[path] = rules[path] ?? []
+        }
+      }
+      expect(rules['/*']).to.include.members([
+        'X-Content-Type-Options: nosniff',
+        'Referrer-Policy: strict-origin-when-cross-origin',
+        'X-Frame-Options: DENY',
+      ])
+      // Only the hashed files may be cached for good, not the HTML
+      expect(rules['/*'].join('\n')).not.to.contain('immutable')
+      expect(rules['/assets/*']).to.include(
+        'Cache-Control: public, max-age=31536000, immutable',
+      )
+    })
+  })
+
+  it('should build a sitemap that robots.txt points at', () => {
+    cy.request('/sitemap.xml').then((response) => {
+      expect(response.status).to.equal(200)
+      const body = String(response.body)
+      expect(body).to.contain('<loc>https://life-game-vue.nulltemp.com/</loc>')
+      expect(body).to.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
+    })
+    cy.request('/robots.txt')
+      .its('body')
+      .should(
+        'match',
+        /^Sitemap: https:\/\/life-game-vue\.nulltemp\.com\/sitemap\.xml$/m,
+      )
+  })
+
   it('should have working GitHub link', () => {
     cy.get('a[href*="github.com"]').should('have.attr', 'target', '_blank')
   })

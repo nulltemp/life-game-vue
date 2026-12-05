@@ -14,6 +14,10 @@ updates:
       # PR が Lint とビルドで失敗するため、メジャー更新を除外する（#80）。両方が対応したら外す
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # @types/node のメジャーは実行する Node（.node-version と package.json の engines）に合わせる。
+      # Node を上げるときに .node-version・engines と一緒に手で上げる（#85）
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

@@ -444,12 +444,18 @@ watch(wrapEdges, (wrap) => {
 
 // Advances one generation. Returns false (and leaves the board and counter
 // as they are) if the board no longer changes (all dead or only still lifes)
-const step = (): boolean => {
-  // Compute on the raw arrays: reading 10,000 cells and their neighbors
-  // through the reactive proxy (and tracking each read) is much slower
+// The next generation and whether it equals the current board, computed on
+// the raw arrays: reading 10,000 cells and their neighbors through the
+// reactive proxy (and tracking each read) is much slower (#8, #86)
+const peekNextGeneration = () => {
   const current = toRaw(dataMap.value)
   const next = nextGeneration(current, wrapEdges.value)
-  if (isSameGrid(next, current)) {
+  return { next, unchanged: isSameGrid(next, current) }
+}
+
+const step = (): boolean => {
+  const { next, unchanged } = peekNextGeneration()
+  if (unchanged) {
     isUnchanging.value = true
     return false
   }
@@ -490,9 +496,7 @@ const changeStartStatus = () => {
   // The first generation comes after one interval too, like every later one.
   // A board that wouldn't change stops at once, so Start still shows why
   // nothing happens instead of waiting out the interval first
-  if (
-    isSameGrid(nextGeneration(dataMap.value, wrapEdges.value), dataMap.value)
-  ) {
+  if (peekNextGeneration().unchanged) {
     isUnchanging.value = true
     stopStatus()
     return

@@ -425,6 +425,7 @@ describe('Life Game E2E Tests', () => {
         'X-Content-Type-Options: nosniff',
         'Referrer-Policy: strict-origin-when-cross-origin',
         'X-Frame-Options: DENY',
+        "Content-Security-Policy: frame-ancestors 'none'",
       ])
       // Only the hashed files may be cached for good, not the HTML
       expect(rules['/*'].join('\n')).not.to.contain('immutable')

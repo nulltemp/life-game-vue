@@ -1,10 +1,13 @@
 # Cloudflare response headers (https://developers.cloudflare.com/pages/configuration/headers/)
-# No CSP yet: it would have to allow the GA hosts (see #40).
+# No script-src/connect-src CSP yet: it would have to allow the GA hosts (see #40).
+# frame-ancestors restricts nothing but framing, so it is set here (#92);
+# it is ignored in a <meta> CSP, so it has to be a header.
 
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
 
 # Vite puts a content hash in these file names, so they can be cached for good
 /assets/*

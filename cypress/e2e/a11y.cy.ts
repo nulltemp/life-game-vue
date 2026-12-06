@@ -1,7 +1,7 @@
 import type { AxeResults, ElementContext, RunOptions } from 'axe-core'
 
 // Automated accessibility checks (#79): axe-core on every page, in both light
-// and dark color schemes (Vuetify's theme and 404.html follow
+// and dark color schemes, at desktop and phone width (#93) (Vuetify's theme and 404.html follow
 // prefers-color-scheme). axe-core is injected straight from node_modules rather
 // than through cypress-axe, whose peer range doesn't include Cypress 16.
 // Only the WCAG 2.0/2.1 A and AA rules run, and any violation fails the test;
@@ -13,6 +13,11 @@ type AxeApi = {
 
 const PAGES = ['/', '/404.html']
 const SCHEMES = ['light', 'dark'] as const
+// Desktop (Cypress's default) and phone width (a Pixel 7's 412×915, #93)
+const VIEWPORTS = [
+  { name: 'desktop', width: 1000, height: 660 },
+  { name: 'phone', width: 412, height: 915 },
+] as const
 
 // The color scheme is emulated through the Chrome DevTools Protocol (as the
 // keyboard tests do for key events), so these run in Chromium-family browsers
@@ -63,24 +68,27 @@ describe('Accessibility (axe, WCAG 2.x A/AA)', () => {
     )
   })
 
-  for (const scheme of SCHEMES) {
-    for (const path of PAGES) {
-      it(`${path} has no violations in the ${scheme} color scheme`, () => {
-        cy.wrap(emulateColorScheme(scheme), { log: false })
-        // 404.html is served by vite preview with status 200; on Cloudflare it is a 404
-        cy.visit(path)
-        cy.window().then((win) => {
-          expect(
-            win.matchMedia(`(prefers-color-scheme: ${scheme})`).matches,
-          ).to.equal(true)
+  for (const viewport of VIEWPORTS) {
+    for (const scheme of SCHEMES) {
+      for (const path of PAGES) {
+        it(`${path} has no violations in the ${scheme} color scheme at ${viewport.name} width`, () => {
+          cy.viewport(viewport.width, viewport.height)
+          cy.wrap(emulateColorScheme(scheme), { log: false })
+          // 404.html is served by vite preview with status 200; on Cloudflare it is a 404
+          cy.visit(path)
+          cy.window().then((win) => {
+            expect(
+              win.matchMedia(`(prefers-color-scheme: ${scheme})`).matches,
+            ).to.equal(true)
+          })
+          if (path === '/') {
+            // The board is rendered and Vuetify picked the emulated theme
+            cy.get('.box').should('have.length.greaterThan', 0)
+            cy.get(`.v-theme--${scheme}`).should('exist')
+          }
+          checkA11y()
         })
-        if (path === '/') {
-          // The board is rendered and Vuetify picked the emulated theme
-          cy.get('.box').should('have.length.greaterThan', 0)
-          cy.get(`.v-theme--${scheme}`).should('exist')
-        }
-        checkA11y()
-      })
+      }
     }
   }
 })

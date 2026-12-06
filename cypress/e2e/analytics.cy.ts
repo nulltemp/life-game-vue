@@ -1,10 +1,15 @@
-// GA4 events (#94). index.html loads gtag.js and defines window.gtag only on
-// the production host, so this spec opens the page under that host: every
-// request to it is answered by the local preview server (cy.intercept rewrites
-// the URL), and gtag.js itself is blocked, so nothing reaches Google. The
-// events gtag() pushes stay in window.dataLayer, where the test reads them.
+// GA4 events (#94). index.html loads gtag.js and defines window.gtag only
+// when location.hostname is the production host. Visiting the production URL
+// itself doesn't work: Cypress sends a top-level cy.visit to the real host
+// even when an intercept rewrites req.url (CI got the real site's 403). So
+// this spec stays on the local preview server and rewrites the host check in
+// the served index.html to the local host instead; gtag.js itself is blocked,
+// so nothing reaches Google. The events gtag() pushes stay in
+// window.dataLayer, where the test reads them. 'sends nothing on any other
+// host' below checks the unmodified page on 127.0.0.1.
 
-const PRODUCTION_ORIGIN = 'https://life-game-vue.nulltemp.com'
+const PRODUCTION_HOST_CHECK =
+  "location.hostname === 'life-game-vue.nulltemp.com'"
 
 type SentEvent = { name: string; params: Record<string, unknown> }
 
@@ -12,11 +17,26 @@ function openAsProduction(hash = '') {
   // gtag.js (and anything else from Google's hosts) never loads
   cy.intercept({ hostname: 'www.googletagmanager.com' }, { statusCode: 204 })
   cy.intercept({ hostname: 'www.google-analytics.com' }, { statusCode: 204 })
-  cy.intercept({ hostname: 'life-game-vue.nulltemp.com' }, (req) => {
-    req.url =
-      Cypress.config('baseUrl') + req.url.slice(PRODUCTION_ORIGIN.length)
-  })
-  cy.visit(`${PRODUCTION_ORIGIN}/${hash}`)
+  const localHost = new URL(Cypress.config('baseUrl')!).hostname
+  cy.intercept({ method: 'GET', pathname: '/' }, (req) => {
+    // Always get the full body (not a 304), so it can be rewritten
+    delete req.headers['if-none-match']
+    delete req.headers['if-modified-since']
+    req.continue((res) => {
+      const html = String(res.body)
+      if (html.indexOf(PRODUCTION_HOST_CHECK) === -1) {
+        throw new Error(
+          `index.html no longer contains ${PRODUCTION_HOST_CHECK}`,
+        )
+      }
+      res.body = html.replace(
+        PRODUCTION_HOST_CHECK,
+        `location.hostname === '${localHost}'`,
+      )
+    })
+  }).as('indexHtml')
+  cy.visit(`/${hash}`)
+  cy.wait('@indexHtml')
 }
 
 // The gtag('event', name, params) calls in dataLayer (each entry is the

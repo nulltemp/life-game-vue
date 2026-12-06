@@ -153,6 +153,13 @@ import { isSameGrid, nextGeneration } from '@/utils/life'
 import { cellsOnLine, type Cell } from '@/utils/line'
 import { findPattern, PATTERNS, placePattern } from '@/utils/patterns'
 import { decodeBoard, encodeBoard } from '@/utils/share'
+import { track } from '@/utils/analytics'
+import {
+  copyLinkEvent,
+  openSharedEvent,
+  placePatternEvent,
+  startEvent,
+} from '@/utils/analyticsEvents'
 
 const dataMap = ref([
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -502,6 +509,14 @@ const changeStartStatus = () => {
     return
   }
   timerId = setTimeout(update, interval.value)
+  // Only a Start that really runs the simulation is counted (#94)
+  track(
+    startEvent({
+      width: columns.value,
+      height: dataMap.value.length,
+      wrap: wrapEdges.value,
+    }),
+  )
 }
 
 const stopStatus = () => {
@@ -565,6 +580,7 @@ const placeSelectedPattern = () => {
   height.value = board.length
   width.value = board[0].length
   generation.value = 0
+  track(placePatternEvent(pattern.id))
 }
 
 // Sharing: a link to the current board carries it and the Wrap edges setting
@@ -587,6 +603,13 @@ const loadSharedBoard = () => {
   height.value = board.length
   width.value = board[0].length
   generation.value = 0
+  track(
+    openSharedEvent({
+      width: board[0].length,
+      height: board.length,
+      wrap: shared.wrap,
+    }),
+  )
 }
 
 // Announced in a role="status" line; cleared whenever the board changes
@@ -624,8 +647,10 @@ const copyLink = async () => {
   try {
     await navigator.clipboard.writeText(url)
     copyMessage.value = 'Link copied to the clipboard.'
+    track(copyLinkEvent(true))
   } catch {
     copyMessage.value = "Couldn't copy the link; it is in the address bar."
+    track(copyLinkEvent(false))
   }
 }
 </script>

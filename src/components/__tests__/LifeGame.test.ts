@@ -921,4 +921,110 @@ describe('LifeGame.vue', () => {
       }
     })
   })
+
+  // GA4 events (#94): window.gtag exists only on the production host
+  describe('analytics', () => {
+    const gtag = vi.fn()
+    const sentEvents = () =>
+      gtag.mock.calls.map(([, name, params]) => ({ name, params }))
+    const button = (wrapper: ReturnType<typeof mountLifeGame>, text: string) =>
+      wrapper.findAll('button').find((b) => b.text() === text)!
+
+    beforeEach(() => {
+      gtag.mockReset()
+      window.gtag = gtag
+    })
+
+    afterEach(() => {
+      delete window.gtag
+      window.history.replaceState(null, '', '/')
+    })
+
+    it('sends nothing on load without a shared board, or on edits', async () => {
+      const wrapper = mountLifeGame()
+      await wrapper.findAll('.box')[0].trigger('pointerdown')
+      window.dispatchEvent(new Event('pointerup'))
+      await button(wrapper, 'Step').trigger('click')
+      await button(wrapper, 'Random').trigger('click')
+      await button(wrapper, 'Clear').trigger('click')
+      expect(gtag).not.toHaveBeenCalled()
+    })
+
+    it('sends lg_start only when Start runs the simulation', async () => {
+      const wrapper = mountLifeGame()
+      try {
+        await wrapper.find('.v-switch input[type="checkbox"]').setValue(true)
+        await button(wrapper, 'Start').trigger('click')
+        expect(sentEvents()).toEqual([
+          { name: 'lg_start', params: { width: 10, height: 10, wrap: true } },
+        ])
+        // Stop is not counted
+        await button(wrapper, 'Stop').trigger('click')
+        expect(gtag).toHaveBeenCalledTimes(1)
+        // Nor is a Start on a board that no longer changes
+        await button(wrapper, 'Clear').trigger('click')
+        await button(wrapper, 'Start').trigger('click')
+        expect(wrapper.text()).toContain('The board is no longer changing.')
+        expect(gtag).toHaveBeenCalledTimes(1)
+      } finally {
+        wrapper.unmount()
+      }
+    })
+
+    it('sends lg_place_pattern with the preset id', async () => {
+      const wrapper = mountLifeGame()
+      await wrapper.findComponent({ name: 'VSelect' }).setValue('pulsar')
+      await button(wrapper, 'Place').trigger('click')
+      expect(sentEvents()).toEqual([
+        { name: 'lg_place_pattern', params: { pattern: 'pulsar' } },
+      ])
+    })
+
+    it('sends lg_copy_link with whether the clipboard took it', async () => {
+      const stub = (writeText: () => Promise<void>) =>
+        Object.defineProperty(navigator, 'clipboard', {
+          value: { writeText },
+          configurable: true,
+        })
+      try {
+        const wrapper = mountLifeGame()
+        stub(() => Promise.resolve())
+        await button(wrapper, 'Copy link').trigger('click')
+        await flushPromises()
+        stub(() => Promise.reject(new Error('denied')))
+        await button(wrapper, 'Copy link').trigger('click')
+        await flushPromises()
+        expect(sentEvents()).toEqual([
+          { name: 'lg_copy_link', params: { success: true } },
+          { name: 'lg_copy_link', params: { success: false } },
+        ])
+      } finally {
+        delete (navigator as { clipboard?: unknown }).clipboard
+      }
+    })
+
+    it('sends lg_open_shared with the size only, not the cells', async () => {
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA&wrap=1')
+      const wrapper = mountLifeGame()
+      await wrapper.vm.$nextTick()
+      expect(sentEvents()).toEqual([
+        { name: 'lg_open_shared', params: { width: 4, height: 3, wrap: true } },
+      ])
+      // A shared link opened in the same tab is counted too
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      await wrapper.vm.$nextTick()
+      expect(sentEvents()[1]).toEqual({
+        name: 'lg_open_shared',
+        params: { width: 4, height: 3, wrap: false },
+      })
+      wrapper.unmount()
+    })
+
+    it('sends nothing for an invalid hash', () => {
+      window.history.replaceState(null, '', '/#w=4&h=3&c=Q')
+      mountLifeGame()
+      expect(gtag).not.toHaveBeenCalled()
+    })
+  })
 })

@@ -31,6 +31,12 @@ function openAsProduction(hash = '') {
         PRODUCTION_HOST_CHECK,
         `location.hostname === '${localHost}'`,
       )
+      // Keep the rewritten script out of the browser cache: the preview
+      // server sends ga.js with an ETag, so a later test would otherwise get
+      // a 304 and reuse this rewritten copy (defining gtag on 127.0.0.1)
+      delete res.headers['etag']
+      delete res.headers['last-modified']
+      res.headers['cache-control'] = 'no-store'
     })
   }).as('gaJs')
   cy.visit(`/${hash}`)
@@ -96,7 +102,17 @@ describe('GA4 events', () => {
   })
 
   it('sends nothing on any other host', () => {
+    // Fetch ga.js afresh (no 304 that could reuse an earlier test's copy) and
+    // check the page got the unmodified script
+    cy.intercept({ method: 'GET', pathname: '/ga.js' }, (req) => {
+      delete req.headers['if-none-match']
+      delete req.headers['if-modified-since']
+      req.continue((res) => {
+        expect(String(res.body)).to.contain(PRODUCTION_HOST_CHECK)
+      })
+    }).as('gaJs')
     cy.visit('/#w=4&h=3&c=QuA')
+    cy.wait('@gaJs')
     cy.get('.box').should('have.length', 12)
     cy.contains('button', 'Start').click()
     cy.contains('button', 'Copy link').click()

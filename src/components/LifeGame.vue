@@ -297,6 +297,14 @@ const moveFocus = (event: KeyboardEvent) => {
   if (!cell) {
     return
   }
+  // Holding Enter makes the browser fire the button's click again on every
+  // auto-repeated keydown, toggling the cell back and forth; one press should
+  // toggle it once (Space clicks on keyup, so it never repeats). Arrow keys
+  // and Home/End still repeat (#97)
+  if (event.key === 'Enter' && event.repeat) {
+    event.preventDefault()
+    return
+  }
   let [i, j] = cell
   const lastRow = dataMap.value.length - 1
   const lastColumn = columns.value - 1

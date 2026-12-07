@@ -296,8 +296,9 @@ describe('Life Game E2E Tests', () => {
   // like Cypress's default Electron). Cypress.automation() sends the command
   // as soon as it's called, so call it inside cy.then() to run it in queue
   // order (after the focus() before it), not while the test body is queueing
-  // the commands
-  const pressKey = (key: 'Enter' | ' ') => {
+  // the commands. repeats adds that many auto-repeated keyDowns (autoRepeat,
+  // i.e. event.repeat) before the keyUp, as holding the key down does
+  const pressKey = (key: 'Enter' | ' ', repeats = 0) => {
     const keyEvent = {
       key,
       code: key === ' ' ? 'Space' : 'Enter',
@@ -313,6 +314,19 @@ describe('Life Game E2E Tests', () => {
         },
       }),
     )
+    for (let n = 0; n < repeats; n++) {
+      cy.then(() =>
+        Cypress.automation('remote:debugger:protocol', {
+          command: 'Input.dispatchKeyEvent',
+          params: {
+            type: 'keyDown',
+            text: key === ' ' ? ' ' : '\r',
+            autoRepeat: true,
+            ...keyEvent,
+          },
+        }),
+      )
+    }
     cy.then(() =>
       Cypress.automation('remote:debugger:protocol', {
         command: 'Input.dispatchKeyEvent',
@@ -343,6 +357,20 @@ describe('Life Game E2E Tests', () => {
       cy.focused().should('have.attr', 'aria-label', 'Row 1, column 1')
     })
   }
+
+  // Holding Enter makes the browser click the button again on every
+  // auto-repeated keyDown; the board cancels those, so one press is one
+  // toggle (#97). With 3 repeats a toggle per keyDown would end on dead
+  it('should toggle the focused cell once while Enter is held down', () => {
+    cell(0, 0).focus()
+    cell(0, 0).should('have.class', 'death')
+
+    pressKey('Enter', 3)
+    cell(0, 0).should('have.class', 'live')
+    cell(0, 0).should('have.attr', 'aria-pressed', 'true')
+    cy.get('.box.live').should('have.length', 6)
+    cy.focused().should('have.attr', 'aria-label', 'Row 1, column 1')
+  })
 
   it('should restore a shared board from the link', () => {
     // A 4x3 glider (see src/utils/share.ts for the format)
@@ -425,7 +453,30 @@ describe('Life Game E2E Tests', () => {
         'X-Content-Type-Options: nosniff',
         'Referrer-Policy: strict-origin-when-cross-origin',
         'X-Frame-Options: DENY',
-        "Content-Security-Policy: frame-ancestors 'none'",
+      ])
+      // The CSP (#98): scripts only from this site (ga.js, not inline) and
+      // gtag.js's host, data sent only here and to GA4's hosts
+      const csp = rules['/*'].filter(
+        (line) => line.indexOf('Content-Security-Policy: ') === 0,
+      )
+      expect(csp, 'Content-Security-Policy on /*').to.have.length(1)
+      const directives = csp[0]
+        .replace('Content-Security-Policy: ', '')
+        .split(';')
+        .map((directive) => directive.trim())
+      const ga =
+        'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com'
+      expect(directives).to.have.members([
+        "default-src 'self'",
+        "script-src 'self' https://*.googletagmanager.com",
+        `connect-src 'self' ${ga}`,
+        "img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com",
+        // Vuetify inserts its theme as a <style> element at run time
+        "style-src 'self' 'unsafe-inline'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
       ])
       // Only the hashed files may be cached for good, not the HTML
       expect(rules['/*'].join('\n')).not.to.contain('immutable')

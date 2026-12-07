@@ -28,6 +28,22 @@ export default defineConfigWithVueTs(
     },
   },
   {
+    // Plain scripts served as is (public/ga.js), run in the browser
+    files: ['public/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        location: 'readonly',
+      },
+    },
+    rules: {
+      // gtag must push the arguments object itself, as Google's snippet does
+      'prefer-rest-params': 'off',
+    },
+  },
+  {
     files: ['src/components/Note.vue'],
     rules: {
       'vue/multi-word-component-names': 'off',

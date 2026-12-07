@@ -1,9 +1,9 @@
-// GA4 events (#94). index.html loads gtag.js and defines window.gtag only
-// when location.hostname is the production host. Visiting the production URL
+// GA4 events (#94). public/ga.js (loaded by index.html) loads gtag.js and
+// defines window.gtag only when location.hostname is the production host. Visiting the production URL
 // itself doesn't work: Cypress sends a top-level cy.visit to the real host
 // even when an intercept rewrites req.url (CI got the real site's 403). So
 // this spec stays on the local preview server and rewrites the host check in
-// the served index.html to the local host instead; gtag.js itself is blocked,
+// the served ga.js to the local host instead; gtag.js itself is blocked,
 // so nothing reaches Google. The events gtag() pushes stay in
 // window.dataLayer, where the test reads them. 'sends nothing on any other
 // host' below checks the unmodified page on 127.0.0.1.
@@ -18,25 +18,23 @@ function openAsProduction(hash = '') {
   cy.intercept({ hostname: 'www.googletagmanager.com' }, { statusCode: 204 })
   cy.intercept({ hostname: 'www.google-analytics.com' }, { statusCode: 204 })
   const localHost = new URL(Cypress.config('baseUrl')!).hostname
-  cy.intercept({ method: 'GET', pathname: '/' }, (req) => {
+  cy.intercept({ method: 'GET', pathname: '/ga.js' }, (req) => {
     // Always get the full body (not a 304), so it can be rewritten
     delete req.headers['if-none-match']
     delete req.headers['if-modified-since']
     req.continue((res) => {
-      const html = String(res.body)
-      if (html.indexOf(PRODUCTION_HOST_CHECK) === -1) {
-        throw new Error(
-          `index.html no longer contains ${PRODUCTION_HOST_CHECK}`,
-        )
+      const script = String(res.body)
+      if (script.indexOf(PRODUCTION_HOST_CHECK) === -1) {
+        throw new Error(`ga.js no longer contains ${PRODUCTION_HOST_CHECK}`)
       }
-      res.body = html.replace(
+      res.body = script.replace(
         PRODUCTION_HOST_CHECK,
         `location.hostname === '${localHost}'`,
       )
     })
-  }).as('indexHtml')
+  }).as('gaJs')
   cy.visit(`/${hash}`)
-  cy.wait('@indexHtml')
+  cy.wait('@gaJs')
 }
 
 // The gtag('event', name, params) calls in dataLayer (each entry is the

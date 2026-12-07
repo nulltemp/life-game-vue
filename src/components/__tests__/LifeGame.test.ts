@@ -478,6 +478,38 @@ describe('LifeGame.vue', () => {
     expect(cell().classes()).toContain('live')
   })
 
+  it("doesn't let a held Enter click the cell again on every key repeat", async () => {
+    const wrapper = mount(LifeGame, {
+      global: { plugins: [createVuetify()] },
+      attachTo: document.body,
+    })
+    const cells = wrapper.findAll('.box')
+    const press = (target: Element, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      })
+      target.dispatchEvent(event)
+      return event
+    }
+    // The first press keeps its default action (the button's click)
+    expect(press(cells[0].element, { key: 'Enter' }).defaultPrevented).toBe(
+      false,
+    )
+    expect(press(cells[0].element, { key: ' ' }).defaultPrevented).toBe(false)
+    // An auto-repeated Enter is cancelled, so the browser clicks only once
+    expect(
+      press(cells[0].element, { key: 'Enter', repeat: true }).defaultPrevented,
+    ).toBe(true)
+    // Arrow keys still repeat
+    const arrow = press(cells[0].element, { key: 'ArrowRight', repeat: true })
+    expect(arrow.defaultPrevented).toBe(true)
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement).toBe(cells[1].element)
+    wrapper.unmount()
+  })
+
   it('labels the interval slider with its visible label', () => {
     const wrapper = mountLifeGame()
     const label = wrapper.find('#interval-slider-label')

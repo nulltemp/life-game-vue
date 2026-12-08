@@ -221,6 +221,36 @@ describe('Life Game E2E Tests', () => {
     cy.contains('Generation: 2').should('be.visible')
   })
 
+  it('should go back to the starting board with Reset', () => {
+    cy.contains('button', 'Reset').should('be.disabled')
+    // Draw a cell of our own, so the board isn't just the initial glider
+    cell(9, 9).click()
+    cy.get('.box.live').should('have.length', 6)
+    cy.contains('button', 'Start').click()
+    cy.contains('Generation: 2').should('be.visible')
+    cy.contains('button', 'Reset').should('not.be.disabled').click()
+    cy.contains('Generation: 0').should('be.visible')
+    cy.contains('button', 'Start').should('be.visible').and('have.focus')
+    cy.contains('button', 'Reset').should('be.disabled')
+    cy.get('.box.live').should('have.length', 6)
+    for (const [i, j] of [
+      [1, 2],
+      [2, 3],
+      [3, 1],
+      [3, 2],
+      [3, 3],
+      [9, 9],
+    ]) {
+      cell(i, j).should('have.class', 'live')
+    }
+    // An edit at generation 0 becomes the board Reset goes back to
+    cell(9, 9).click()
+    cy.contains('button', 'Step').click()
+    cy.contains('button', 'Reset').click()
+    cy.get('.box.live').should('have.length', 5)
+    cell(9, 9).should('have.class', 'death')
+  })
+
   it('should say when the board is no longer changing', () => {
     cy.contains('button', 'Clear').click()
     cy.get('[role="status"]').should(

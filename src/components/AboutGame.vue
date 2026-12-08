@@ -58,6 +58,10 @@
           simulation).
         </li>
         <li>
+          Press Reset to pause and go back to the board you started from
+          (generation 0), so you can tweak a pattern and run it again.
+        </li>
+        <li>
           The simulation stops by itself once the board stops changing, and a
           message says so (Start and Step show it too on such a board).
         </li>

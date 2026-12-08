@@ -9,7 +9,7 @@ vi.mock('vuetify/styles', () => ({}))
 
 describe('AboutGame.vue', () => {
   // Kept in sync with README.md's "How to Play"
-  it('explains the generation interval slider, Home/End, presets, Wrap edges (also in share links) and what pauses the simulation in "How to play"', () => {
+  it('explains the generation interval slider, Home/End, presets, Wrap edges (also in share links), Reset and what pauses the simulation in "How to play"', () => {
     const wrapper = mount(AboutGame, {
       global: { plugins: [createVuetify()] },
     })
@@ -25,5 +25,7 @@ describe('AboutGame.vue', () => {
     expect(howToPlay).toContain('Wrap edges')
     // Share links carry Wrap edges (#75)
     expect(howToPlay).toMatch(/Copy link[^.]*Wrap\s+edges setting/)
+    // Reset back to generation 0 (#100)
+    expect(howToPlay).toMatch(/Reset[^.]*generation 0/)
   })
 })

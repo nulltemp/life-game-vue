@@ -10,6 +10,7 @@ A modern implementation of Conway's Game of Life using Vue 3, Vuetify, and TypeS
 - **Keyboard Support**: Tab to the board, move between cells with the arrow keys (Home/End, Ctrl+Home/End for the corners), and toggle a cell with Enter or Space
 - **Dynamic Resizing**: Adjust grid height and width (up to 100 × 100; resizing pauses a running simulation)
 - **Simulation Controls**: Start/Stop the evolution with a customizable generation interval, or Step one generation at a time
+- **Reset**: Go back to the board the simulation started from (generation 0) to tweak it and run it again
 - **Random / Clear**: Fill the board randomly or start over with an empty one
 - **Preset Patterns**: Place a glider, pulsar, Gosper glider gun and other classic patterns in the middle of the board (growing it if needed)
 - **Wrap Edges**: Optionally join the opposite edges (a torus), so gliders and spaceships come back instead of breaking up at the edge
@@ -32,6 +33,7 @@ A modern implementation of Conway's Game of Life using Vue 3, Vuetify, and TypeS
 - Press Copy link to copy a link to the current board and the Wrap edges setting (it pauses a running simulation; the link is also put into the address bar, so reloading keeps it until you change the board, which removes it from the address bar again); opening the link brings the board and the setting back.
 - Press Start to run the simulation and Stop to pause it.
 - Press Step to advance one generation at a time (it pauses a running simulation).
+- Press Reset to pause and go back to the board you started from (generation 0, the board before the first Start or Step), so you can tweak a pattern and run it again; it is available once a generation has been advanced.
 - The simulation stops by itself once the board stops changing, and a message says so (Start and Step show it too on such a board).
 
 ## Recommended IDE Setup

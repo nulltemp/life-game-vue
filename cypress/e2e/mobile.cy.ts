@@ -34,7 +34,14 @@ describe('Phone width', () => {
       expect(rect.left).to.be.at.least(0)
       expect(rect.right).to.be.at.most(PHONE.width)
     })
-    for (const name of ['Start', 'Step', 'Random', 'Clear', 'Copy link']) {
+    for (const name of [
+      'Start',
+      'Step',
+      'Reset',
+      'Random',
+      'Clear',
+      'Copy link',
+    ]) {
       cy.contains('button', name).should('be.visible')
     }
     expectNoHorizontalScroll()

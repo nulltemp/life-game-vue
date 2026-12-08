@@ -17,9 +17,10 @@ globalThis.ResizeObserver ??= class {
 
 const UNCHANGING = 'The board is no longer changing.'
 
-const mountLifeGame = () => {
+const mountLifeGame = (options: { attachTo?: HTMLElement } = {}) => {
   const wrapper = mount(LifeGame, {
     global: { plugins: [createVuetify()] },
+    ...options,
   })
   // The Pattern select's (closed) menu registers with Vuetify's overlay stack
   // through a 0ms setTimeout on mount; run it now, so getTimerCount() only
@@ -948,6 +949,93 @@ describe('LifeGame.vue', () => {
         expect(window.location.hash).toBe('')
         expect(wrapper.findAll('.box')).toHaveLength(17 * 17)
         expect(liveIndexes(wrapper)).toHaveLength(48)
+      } finally {
+        window.history.replaceState(null, '', '/')
+      }
+    })
+  })
+
+  // Reset: back to the generation 0 board (#100)
+  describe('reset', () => {
+    const button = (wrapper: ReturnType<typeof mountLifeGame>, text: RegExp) =>
+      wrapper.findAll('button').find((b) => text.test(b.text()))!
+    const resetButton = (wrapper: ReturnType<typeof mountLifeGame>) =>
+      button(wrapper, /^Reset$/)
+    const GLIDER = [12, 23, 31, 32, 33]
+
+    it('is disabled at generation 0', () => {
+      const wrapper = mountLifeGame()
+      expect(resetButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it('stops the simulation and brings back the board it started from', async () => {
+      const wrapper = mountLifeGame({ attachTo: document.body })
+      try {
+        // Draw something of our own first: the glider plus one cell
+        await wrapper.findAll('.box')[99].trigger('pointerdown')
+        window.dispatchEvent(new Event('pointerup'))
+        const drawn = [...GLIDER, 99]
+        expect(liveIndexes(wrapper)).toEqual(drawn)
+
+        await button(wrapper, /^Start$/).trigger('click')
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(wrapper.text()).toContain('Generation: 3')
+        expect(resetButton(wrapper).attributes('disabled')).toBeUndefined()
+
+        await resetButton(wrapper).trigger('click')
+        expect(liveIndexes(wrapper)).toEqual(drawn)
+        expect(wrapper.text()).toContain('Generation: 0')
+        expect(button(wrapper, /^(Start|Stop)$/).text()).toBe('Start')
+        expect(vi.getTimerCount()).toBe(0)
+        expect(resetButton(wrapper).attributes('disabled')).toBeDefined()
+        // Focus goes to Start instead of the now disabled button
+        expect(document.activeElement).toBe(button(wrapper, /^Start$/).element)
+        // And it runs the same way again
+        await button(wrapper, /^Step$/).trigger('click')
+        expect(liveIndexes(wrapper)).toEqual([21, 23, 32, 33, 42])
+      } finally {
+        wrapper.unmount()
+      }
+    })
+
+    it('keeps Wrap edges and resets a board stepped after Reset again', async () => {
+      const wrapper = mountLifeGame()
+      await wrapSwitchOf(wrapper).setValue(true)
+      await button(wrapper, /^Step$/).trigger('click')
+      await button(wrapper, /^Step$/).trigger('click')
+      await resetButton(wrapper).trigger('click')
+      expect(liveIndexes(wrapper)).toEqual(GLIDER)
+      expect(wrapSwitchOf(wrapper).element.checked).toBe(true)
+      await button(wrapper, /^Step$/).trigger('click')
+      await resetButton(wrapper).trigger('click')
+      expect(liveIndexes(wrapper)).toEqual(GLIDER)
+    })
+
+    it('goes back to the board edited at generation 0, not an earlier one', async () => {
+      const wrapper = mountLifeGame()
+      await button(wrapper, /^Step$/).trigger('click')
+      await button(wrapper, /^Clear$/).trigger('click')
+      expect(resetButton(wrapper).attributes('disabled')).toBeDefined()
+      await wrapper.findAll('.box')[44].trigger('pointerdown')
+      await wrapper.findAll('.box')[45].trigger('pointermove')
+      await wrapper.findAll('.box')[46].trigger('pointermove')
+      window.dispatchEvent(new Event('pointerup'))
+      expect(liveIndexes(wrapper)).toEqual([44, 45, 46])
+
+      await button(wrapper, /^Step$/).trigger('click')
+      expect(liveIndexes(wrapper)).toEqual([35, 45, 55])
+      await resetButton(wrapper).trigger('click')
+      expect(liveIndexes(wrapper)).toEqual([44, 45, 46])
+    })
+
+    it('drops the shared link hash, since the board changes', async () => {
+      window.history.replaceState(null, '', '/')
+      try {
+        const wrapper = mountLifeGame()
+        await button(wrapper, /^Step$/).trigger('click')
+        window.history.replaceState(null, '', '/#w=1')
+        await resetButton(wrapper).trigger('click')
+        expect(window.location.hash).toBe('')
       } finally {
         window.history.replaceState(null, '', '/')
       }

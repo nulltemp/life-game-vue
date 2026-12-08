@@ -103,6 +103,7 @@
         />
       </div>
       <v-btn
+        ref="startButton"
         @click="changeStartStatus"
         :color="isStarted ? 'red' : 'primary'"
         size="large"
@@ -112,22 +113,33 @@
         {{ startButtonMessage }}
       </v-btn>
       <v-row density="compact">
-        <v-col cols="6" sm="3">
+        <v-col cols="6" sm>
           <v-btn @click="stepOnce" size="large" variant="outlined" block>
             Step
           </v-btn>
         </v-col>
-        <v-col cols="6" sm="3">
+        <v-col cols="6" sm>
+          <v-btn
+            @click="reset"
+            :disabled="generation === 0"
+            size="large"
+            variant="outlined"
+            block
+          >
+            Reset
+          </v-btn>
+        </v-col>
+        <v-col cols="6" sm>
           <v-btn @click="randomize" size="large" variant="outlined" block>
             Random
           </v-btn>
         </v-col>
-        <v-col cols="6" sm="3">
+        <v-col cols="6" sm>
           <v-btn @click="clear" size="large" variant="outlined" block>
             Clear
           </v-btn>
         </v-col>
-        <v-col cols="6" sm="3">
+        <v-col cols="12" sm>
           <v-btn @click="copyLink" size="large" variant="outlined" block>
             Copy link
           </v-btn>
@@ -148,7 +160,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, toRaw, watch } from 'vue'
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  toRaw,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import { isSameGrid, nextGeneration } from '@/utils/life'
 import { cellsOnLine, type Cell } from '@/utils/line'
 import { findPattern, PATTERNS, placePattern } from '@/utils/patterns'
@@ -468,11 +488,21 @@ const peekNextGeneration = () => {
   return { next, unchanged: isSameGrid(next, current) }
 }
 
+// The board at generation 0, kept when the first generation is advanced from
+// it (Start or Step), so Reset can bring it back (#100). Every way back to
+// generation 0 (an edit there, Random, Clear, Place, a resize, a shared link,
+// Reset itself) means the next step from 0 takes a new copy, so it never
+// needs clearing; Reset is only enabled while generation > 0
+let initialBoard: number[][] | null = null
+
 const step = (): boolean => {
   const { next, unchanged } = peekNextGeneration()
   if (unchanged) {
     isUnchanging.value = true
     return false
+  }
+  if (generation.value === 0) {
+    initialBoard = toRaw(dataMap.value).map((row) => [...row])
   }
   isUnchanging.value = false
   boardChanged()
@@ -539,6 +569,26 @@ const stopStatus = () => {
 const stepOnce = () => {
   stopStatus()
   step()
+}
+
+// Reset button: pause a running simulation and go back to the board the
+// first generation was advanced from, at generation 0. Wrap edges stays as
+// it is. The button is disabled at generation 0, which would drop keyboard
+// focus to the page, so focus moves to Start, the likely next action
+const startButton = ref<ComponentPublicInstance | null>(null)
+const reset = () => {
+  if (generation.value === 0 || !initialBoard) {
+    return
+  }
+  stopStatus()
+  isUnchanging.value = false
+  boardChanged()
+  const board = initialBoard.map((row) => [...row])
+  dataMap.value = board
+  height.value = board.length
+  width.value = board[0].length
+  generation.value = 0
+  ;(startButton.value?.$el as HTMLElement | undefined)?.focus()
 }
 
 // Stop the self-rescheduling timer so it doesn't keep running after unmount

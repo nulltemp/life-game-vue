@@ -326,7 +326,12 @@ describe('LifeGame.vue', () => {
     expect(wrapper.text()).toContain('Generation: 0')
     expect(vi.getTimerCount()).toBe(0)
     // Pressing Start did something visible: it says why nothing happened
-    expect(wrapper.find('[role="status"]').text()).toBe(UNCHANGING)
+    expect(
+      wrapper
+        .find('.unchanging-message')
+        .element.parentElement!.getAttribute('role'),
+    ).toBe('status')
+    expect(wrapper.find('.unchanging-message').text()).toBe(UNCHANGING)
 
     // Editing the board hides the message again
     await wrapper.findAll('.box')[0].trigger('pointerdown')
@@ -1039,6 +1044,131 @@ describe('LifeGame.vue', () => {
       } finally {
         window.history.replaceState(null, '', '/')
       }
+    })
+  })
+
+  // RLE import/export (#101)
+  describe('rle', () => {
+    const button = (wrapper: ReturnType<typeof mountLifeGame>, text: string) =>
+      wrapper.findAll('button').find((b) => b.text() === text)!
+    const rleField = (wrapper: ReturnType<typeof mountLifeGame>) =>
+      wrapper.find<HTMLTextAreaElement>('.rle-input textarea')
+    const load = async (
+      wrapper: ReturnType<typeof mountLifeGame>,
+      text: string,
+    ) => {
+      await rleField(wrapper).setValue(text)
+      await button(wrapper, 'Load RLE').trigger('click')
+    }
+    const stubClipboard = (writeText: (text: string) => Promise<void>) => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      })
+    }
+
+    afterEach(() => {
+      delete (navigator as { clipboard?: unknown }).clipboard
+      window.history.replaceState(null, '', '/')
+    })
+
+    it('labels the RLE field with a visible label and aria-label', () => {
+      const wrapper = mountLifeGame()
+      const textarea = rleField(wrapper)
+      expect(textarea.attributes('aria-label')).toBe('RLE pattern')
+      const label = wrapper.find(`label[for="${textarea.attributes('id')}"]`)
+      expect(label.text()).toBe('RLE pattern')
+    })
+
+    it('places a pasted pattern in the middle like a preset', async () => {
+      const wrapper = mountLifeGame()
+      await load(wrapper, '#N Blinker\nx = 3, y = 1, rule = B3/S23\n3o!')
+      expect(wrapper.findAll('.box')).toHaveLength(100)
+      expect(liveIndexes(wrapper)).toEqual([43, 44, 45])
+      expect(wrapper.find('.rle-message').text()).toBe('Loaded a 3×1 pattern.')
+    })
+
+    it('grows a board too small for the pattern', async () => {
+      const wrapper = mountLifeGame()
+      await load(wrapper, 'x = 20, y = 3\n20o$$20o!')
+      expect(wrapper.findAll('.box')).toHaveLength(10 * 24)
+      expect(liveIndexes(wrapper)).toHaveLength(40)
+      const inputs = wrapper.findAll<HTMLInputElement>('input[type="number"]')
+      expect(inputs[0].element.value).toBe('10')
+      expect(inputs[1].element.value).toBe('24')
+    })
+
+    it('stops the simulation, resets the counter and drops the shared link', async () => {
+      const wrapper = mountLifeGame()
+      await button(wrapper, 'Start').trigger('click')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(wrapper.text()).toContain('Generation: 1')
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA')
+
+      await load(wrapper, 'bo$2bo$3o!')
+      expect(button(wrapper, 'Start')).toBeDefined()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(wrapper.text()).toContain('Generation: 0')
+      expect(window.location.hash).toBe('')
+    })
+
+    it('reports invalid input and keeps the board', async () => {
+      const wrapper = mountLifeGame()
+      await load(wrapper, 'x = 3, y = 3, rule = B36/S23\nbo$2bo$3o!')
+      expect(liveIndexes(wrapper)).toEqual([12, 23, 31, 32, 33])
+      const message = wrapper.find('.rle-message')
+      expect(message.text()).toContain("Couldn't load the pattern")
+      expect(message.text()).toContain('B36/S23')
+      expect(message.element.parentElement!.getAttribute('role')).toBe('status')
+
+      // Editing the text hides the message
+      await rleField(wrapper).setValue('bo$2bo$3o!')
+      expect(wrapper.find('.rle-message').exists()).toBe(false)
+    })
+
+    it('copies the board as RLE and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      stubClipboard(writeText)
+      const wrapper = mountLifeGame()
+      await button(wrapper, 'Start').trigger('click')
+      await button(wrapper, 'Copy RLE').trigger('click')
+      await flushPromises()
+      // Paused, so the copied pattern is the board on screen
+      expect(vi.getTimerCount()).toBe(0)
+      expect(writeText).toHaveBeenCalledWith(
+        'x = 3, y = 3, rule = B3/S23\nbo$2bo$3o!\n',
+      )
+      expect(wrapper.find('.copy-message').text()).toBe(
+        'RLE copied to the clipboard.',
+      )
+
+      // Editing the board hides the message
+      await wrapper.findAll('.box')[0].trigger('pointerdown')
+      window.dispatchEvent(new Event('pointerup'))
+      expect(wrapper.find('.copy-message').exists()).toBe(false)
+    })
+
+    it('puts the RLE in the field when the clipboard is unavailable', async () => {
+      stubClipboard(vi.fn().mockRejectedValue(new Error('denied')))
+      const wrapper = mountLifeGame()
+      await button(wrapper, 'Copy RLE').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.copy-message').text()).toContain("Couldn't copy")
+      expect(rleField(wrapper).element.value).toBe(
+        'x = 3, y = 3, rule = B3/S23\nbo$2bo$3o!\n',
+      )
+    })
+
+    it('loads a copied board back unchanged', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      stubClipboard(writeText)
+      const wrapper = mountLifeGame()
+      await button(wrapper, 'Random').trigger('click')
+      const before = liveIndexes(wrapper).length
+      await button(wrapper, 'Copy RLE').trigger('click')
+      await flushPromises()
+      await load(wrapper, writeText.mock.calls[0][0] as string)
+      expect(liveIndexes(wrapper)).toHaveLength(before)
     })
   })
 

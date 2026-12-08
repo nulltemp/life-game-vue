@@ -599,4 +599,55 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box').eq(32).should('have.class', 'live')
     cy.get('.box').eq(33).should('have.class', 'live')
   })
+
+  // RLE import and export (#101)
+  it('should load a pasted RLE pattern and report invalid ones', () => {
+    cy.contains('button', 'Start').click()
+    cy.get('.rle-input textarea').as('rle')
+    cy.get('@rle').should('have.attr', 'aria-label', 'RLE pattern')
+    // Gosper glider gun as LifeWiki hands it out, comment line included
+    cy.get('@rle').type(
+      '#N Gosper glider gun{enter}x = 36, y = 9, rule = B3/S23{enter}' +
+        '24bo$22bobo$12b2o6b2o12b2o$11bo3bo4b2o12b2o$2o8bo5bo3b2o$' +
+        '2o8bo3bob2o4bobo$10bo5bo7bo$11bo3bo$12b2o!',
+      { delay: 0 },
+    )
+    cy.contains('button', 'Load RLE').click()
+    cy.get('.box').should('have.length', 10 * 40)
+    cy.get('.box.live').should('have.length', 36)
+    cy.contains('button', 'Start').should('be.visible')
+    cy.contains('Generation: 0').should('be.visible')
+    cy.get('.rle-message')
+      .should('have.text', 'Loaded a 36×9 pattern.')
+      .parent()
+      .should('have.attr', 'role', 'status')
+
+    // Another rule is refused and the board stays as it is
+    cy.get('@rle').clear()
+    cy.get('@rle').type('x = 3, y = 3, rule = B36/S23{enter}bo$2bo$3o!', {
+      delay: 0,
+    })
+    cy.get('.rle-message').should('not.exist')
+    cy.contains('button', 'Load RLE').click()
+    cy.get('.rle-message').should('contain', 'B36/S23')
+    cy.get('.box.live').should('have.length', 36)
+  })
+
+  it('should copy the board as RLE with Copy RLE', () => {
+    // Headless browsers may refuse the real clipboard, so stub it
+    cy.visit('/', {
+      onBeforeLoad(win) {
+        Object.defineProperty(win.navigator, 'clipboard', {
+          value: { writeText: cy.stub().as('writeText').resolves() },
+          configurable: true,
+        })
+      },
+    })
+    cy.contains('button', 'Copy RLE').click()
+    cy.get('@writeText').should(
+      'have.been.calledOnceWith',
+      'x = 3, y = 3, rule = B3/S23\nbo$2bo$3o!\n',
+    )
+    cy.contains('RLE copied to the clipboard.').should('be.visible')
+  })
 })

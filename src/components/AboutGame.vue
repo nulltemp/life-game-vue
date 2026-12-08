@@ -33,6 +33,12 @@
           pauses a running simulation.
         </li>
         <li>
+          Paste a pattern in RLE format (as LifeWiki and Golly use) into the RLE
+          pattern field and press Load RLE to place it in the middle like a
+          preset (only Conway's Life, B3/S23, up to 100 × 100). Press Copy RLE
+          to copy the board's live cells as RLE for other simulators.
+        </li>
+        <li>
           Turn on Wrap edges to join the opposite edges of the board, so
           patterns leaving one side come back on the other instead of breaking
           up at the edge (this can be switched while running).

@@ -81,6 +81,31 @@
           </v-btn>
         </v-col>
       </v-row>
+      <v-row>
+        <v-col cols="12" sm="8">
+          <v-textarea
+            v-model="rleText"
+            label="RLE pattern"
+            aria-label="RLE pattern"
+            placeholder="x = 3, y = 3, rule = B3/S23&#10;bo$2bo$3o!"
+            rows="3"
+            variant="outlined"
+            spellcheck="false"
+            autocomplete="off"
+            class="rle-input"
+            hide-details
+          />
+        </v-col>
+        <v-col cols="12" sm="4">
+          <v-btn @click="loadRle" height="56" variant="outlined" block>
+            Load RLE
+          </v-btn>
+        </v-col>
+      </v-row>
+      <!-- Always rendered so screen readers pick up the message when it appears -->
+      <div class="text-medium-emphasis mt-2" role="status">
+        <span v-if="rleMessage" class="rle-message">{{ rleMessage }}</span>
+      </div>
       <v-switch
         v-model="wrapEdges"
         label="Wrap edges"
@@ -139,9 +164,14 @@
             Clear
           </v-btn>
         </v-col>
-        <v-col cols="12" sm>
+        <v-col cols="6" sm>
           <v-btn @click="copyLink" size="large" variant="outlined" block>
             Copy link
+          </v-btn>
+        </v-col>
+        <v-col cols="6" sm>
+          <v-btn @click="copyRle" size="large" variant="outlined" block>
+            Copy RLE
           </v-btn>
         </v-col>
       </v-row>
@@ -172,6 +202,7 @@ import {
 import { isSameGrid, nextGeneration } from '@/utils/life'
 import { cellsOnLine, type Cell } from '@/utils/line'
 import { findPattern, PATTERNS, placePattern } from '@/utils/patterns'
+import { parseRle, toRle } from '@/utils/rle'
 import { decodeBoard, encodeBoard } from '@/utils/share'
 import { track } from '@/utils/analytics'
 import {
@@ -641,6 +672,36 @@ const placeSelectedPattern = () => {
   track(placePatternEvent(pattern.id))
 }
 
+// RLE (#101): a pattern pasted in the RLE field is placed like a preset
+// (cleared board, centered, the board grown to fit it), and Copy RLE copies
+// the board's live cells as RLE for other simulators (see src/utils/rle.ts).
+// Nothing about either is sent to analytics
+const rleText = ref('')
+// Announced in a role="status" line under the field: what was loaded, or why
+// the text couldn't be; cleared when the text changes
+const rleMessage = ref('')
+watch(rleText, () => {
+  rleMessage.value = ''
+})
+
+const loadRle = () => {
+  const result = parseRle(rleText.value)
+  if (!result.ok) {
+    rleMessage.value = `Couldn't load the pattern: ${result.reason}`
+    return
+  }
+  const { pattern } = result
+  stopStatus()
+  isUnchanging.value = false
+  boardChanged()
+  const board = placePattern(pattern, dataMap.value.length, columns.value)
+  dataMap.value = board
+  height.value = board.length
+  width.value = board[0].length
+  generation.value = 0
+  rleMessage.value = `Loaded a ${pattern.rows[0].length}×${pattern.rows.length} pattern.`
+}
+
 // Sharing: a link to the current board carries it and the Wrap edges setting
 // in the URL hash (see src/utils/share.ts). Opening such a link loads that
 // board and setting instead of the glider; an invalid hash is ignored. Opening one in a tab already on this
@@ -711,6 +772,22 @@ const copyLink = async () => {
     track(copyLinkEvent(false))
   }
 }
+
+// Copy RLE: like Copy link, pause first so the copied pattern is the board
+// on screen. Its message shares Copy link's status line, cleared the same way
+// when the board changes. If the clipboard refuses, the RLE goes into the
+// RLE field instead, so it can still be copied by hand
+const copyRle = async () => {
+  stopStatus()
+  const rle = toRle(dataMap.value)
+  try {
+    await navigator.clipboard.writeText(rle)
+    copyMessage.value = 'RLE copied to the clipboard.'
+  } catch {
+    rleText.value = rle
+    copyMessage.value = "Couldn't copy the RLE; it is in the RLE pattern field."
+  }
+}
 </script>
 
 <style scoped>
@@ -764,5 +841,9 @@ const copyLink = async () => {
 
 .death {
   background: rgb(var(--v-theme-surface));
+}
+
+.rle-input :deep(textarea) {
+  font-family: monospace;
 }
 </style>

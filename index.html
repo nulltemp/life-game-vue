@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Conway's Game of Life - Play Online in Your Browser | life-game-vue</title>
-    <meta name="description" content="Play Conway's Game of Life online for free. Draw cells, place presets like the Gosper glider gun or pulsar, wrap edges into a torus and share boards by link.">
+    <meta name="description" content="Play Conway's Game of Life online for free. Draw cells, place presets like the Gosper glider gun or paste RLE, wrap edges into a torus and share boards by link.">
     <meta name="theme-color" content="#1976d2" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
     <link rel="canonical" href="https://life-game-vue.nulltemp.com/">
@@ -41,12 +41,13 @@
         "name": "Conway's Game of Life",
         "alternateName": "life-game-vue",
         "url": "https://life-game-vue.nulltemp.com/",
-        "description": "An interactive, browser-based simulator of Conway's Game of Life built with Vue 3 and Vuetify, with preset patterns, wrap-around (torus) edges and shareable board links.",
+        "description": "An interactive, browser-based simulator of Conway's Game of Life built with Vue 3 and Vuetify, with preset patterns, RLE import and export, wrap-around (torus) edges and shareable board links.",
         "featureList": [
           "Draw and erase cells by clicking or dragging",
           "Keyboard operation (arrow keys, Home/End, Enter/Space)",
           "Random fill and resizable grid up to 100×100",
           "Preset patterns: glider, blinker, toad, beacon, pulsar, lightweight spaceship, R-pentomino, Gosper glider gun",
+          "Load RLE patterns (B3/S23) and copy the board as RLE",
           "Wrap edges (torus)",
           "Share the board and Wrap edges setting as a link",
           "Start, Stop, Step and adjustable generation interval",
@@ -69,8 +70,8 @@
       <h1>Conway's Game of Life</h1>
       <p>
         An interactive simulator of Conway's Game of Life: draw cells, place preset patterns
-        such as the glider, pulsar and Gosper glider gun, wrap the edges into a torus and
-        share boards by link. Please enable JavaScript to play.
+        such as the glider, pulsar and Gosper glider gun, load and export RLE patterns, wrap the
+        edges into a torus and share boards by link. Please enable JavaScript to play.
         Source code: <a href="https://github.com/nulltemp/life-game-vue">github.com/nulltemp/life-game-vue</a>
       </p>
     </noscript>

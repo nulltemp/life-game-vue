@@ -1,7 +1,7 @@
 <template>
   <v-card class="pa-4">
     <v-card-text class="text-center">
-      <!-- Every link opens in a new tab, so each says so: an aria-hidden icon
+      <!-- The GitHub and Ko-fi links open in a new tab, so each says so: an aria-hidden icon
            for sighted users and hidden text for screen readers (WCAG G201) -->
       <v-btn
         href="https://github.com/nulltemp/life-game-vue"
@@ -25,11 +25,8 @@
         <span class="d-sr-only">{{ NEW_TAB_TEXT }}</span>
       </v-btn>
       <div class="mt-4">
-        <a href="https://nulltemp.com/privacy/" target="_blank" rel="noopener">
-          Privacy Policy
-          <v-icon :icon="OPEN_IN_NEW_ICON" size="x-small" />
-          <span class="d-sr-only">{{ NEW_TAB_TEXT }}</span>
-        </a>
+        <!-- This site's own page (public/privacy/index.html), opened in the same tab -->
+        <a href="/privacy/">Privacy Policy</a>
       </div>
     </v-card-text>
   </v-card>

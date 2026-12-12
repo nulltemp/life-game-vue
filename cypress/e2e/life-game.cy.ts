@@ -450,6 +450,26 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box').should('have.length', 100)
   })
 
+  it("should link to this site's own privacy policy", () => {
+    cy.contains('a', 'Privacy Policy')
+      .should('have.attr', 'href', '/privacy/')
+      .and('not.have.attr', 'target')
+      .click()
+    cy.location('pathname').should('equal', '/privacy/')
+    cy.get('link[rel="canonical"]').should(
+      'have.attr',
+      'href',
+      'https://life-game-vue.nulltemp.com/privacy/',
+    )
+    cy.contains('h1', 'プライバシーポリシー')
+    cy.get('#en').should('have.attr', 'lang', 'en')
+    cy.contains('a', "Go to Conway's Game of Life").should(
+      'have.attr',
+      'href',
+      '/',
+    )
+  })
+
   it('should have a noindex not-found page', () => {
     cy.visit('/404.html')
     cy.get('meta[name="robots"]').should('have.attr', 'content', 'noindex')
@@ -539,7 +559,6 @@ describe('Life Game E2E Tests', () => {
     for (const href of [
       'https://github.com/nulltemp/life-game-vue',
       'https://ko-fi.com/nulltemp',
-      'https://nulltemp.com/privacy/',
     ]) {
       cy.get(`a[href="${href}"]`).within(() => {
         // Visually hidden text for screen readers, plus a visible icon

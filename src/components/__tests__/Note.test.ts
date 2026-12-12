@@ -9,17 +9,17 @@ vi.mock('*.css', () => ({}))
 const LINKS = [
   { text: 'View on GitHub', href: 'https://github.com/nulltemp/life-game-vue' },
   { text: 'Support on Ko-fi', href: 'https://ko-fi.com/nulltemp' },
-  { text: 'Privacy Policy', href: 'https://nulltemp.com/privacy/' },
 ]
 
 describe('Note.vue', () => {
-  it('renders the GitHub, Ko-fi and Privacy Policy links opening safely in a new tab', () => {
+  it('renders the GitHub and Ko-fi links opening safely in a new tab', () => {
     const wrapper = mount(Note, {
       global: { plugins: [createVuetify()] },
     })
 
     const anchors = wrapper.findAll('a')
-    expect(anchors).toHaveLength(LINKS.length)
+    // The two external links plus the Privacy Policy link
+    expect(anchors).toHaveLength(LINKS.length + 1)
 
     for (const { text, href } of LINKS) {
       const anchor = anchors.find((a) => a.text().includes(text))
@@ -38,6 +38,21 @@ describe('Note.vue', () => {
       expect(icon.attributes('aria-hidden')).toBe('true')
       expect(icon.find('svg path').attributes('d')).toBeTruthy()
     }
+
+    wrapper.unmount()
+  })
+
+  it("links to this site's own privacy policy in the same tab", () => {
+    const wrapper = mount(Note, {
+      global: { plugins: [createVuetify()] },
+    })
+
+    const anchor = wrapper
+      .findAll('a')
+      .find((a) => a.text() === 'Privacy Policy')
+    expect(anchor).toBeDefined()
+    expect(anchor!.attributes('href')).toBe('/privacy/')
+    expect(anchor!.attributes('target')).toBeUndefined()
 
     wrapper.unmount()
   })

@@ -451,10 +451,11 @@ describe('Life Game E2E Tests', () => {
   })
 
   it("should link to this site's own privacy policy", () => {
-    cy.contains('a', 'Privacy Policy')
-      .should('have.attr', 'href', '/privacy/')
-      .and('not.have.attr', 'target')
-      .click()
+    // have.attr / not.have.attr change the subject to the attribute's value
+    // (undefined for a missing one), so query the link again before clicking
+    cy.contains('a', 'Privacy Policy').should('have.attr', 'href', '/privacy/')
+    cy.contains('a', 'Privacy Policy').should('not.have.attr', 'target')
+    cy.contains('a', 'Privacy Policy').click()
     cy.location('pathname').should('equal', '/privacy/')
     cy.get('link[rel="canonical"]').should(
       'have.attr',

@@ -80,6 +80,12 @@ describe('Phone width', () => {
     for (let j = 0; j <= 4; j++) cell(2, j).should('have.class', 'live')
   })
 
+  it('should show the privacy policy without horizontal scroll', () => {
+    cy.visit('/privacy/')
+    cy.contains('h1', 'プライバシーポリシー').should('be.visible')
+    expectNoHorizontalScroll()
+  })
+
   it('should show the not-found page without horizontal scroll', () => {
     cy.visit('/404.html')
     cy.contains('a', "Go to Conway's Game of Life").should('be.visible')

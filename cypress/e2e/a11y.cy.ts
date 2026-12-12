@@ -11,7 +11,7 @@ type AxeApi = {
   run: (context: ElementContext, options: RunOptions) => Promise<AxeResults>
 }
 
-const PAGES = ['/', '/404.html']
+const PAGES = ['/', '/privacy/', '/404.html']
 const SCHEMES = ['light', 'dark'] as const
 // Desktop (Cypress's default) and phone width (a Pixel 7's 412×915, #93)
 const VIEWPORTS = [

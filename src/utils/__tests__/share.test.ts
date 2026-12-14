@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { decodeBoard, encodeBoard } from '@/utils/share'
+import { decodeBoard, encodeBoard, looksLikeShareLink } from '@/utils/share'
 
 const glider = [
   [0, 1, 0, 0],
@@ -82,5 +82,29 @@ describe('encodeBoard / decodeBoard', () => {
     ['w=4&h=3&c=Q&wrap=1', 'invalid board with wrap'],
   ])('rejects %j (%s)', (hash) => {
     expect(decodeBoard(hash)).toBeNull()
+  })
+})
+
+describe('looksLikeShareLink', () => {
+  it.each([
+    ['#w=4&h=3&c=Q', 'cut-off cells'],
+    ['w=4&h=3', 'missing cells'],
+    ['#w=4', 'only the width'],
+    ['#h=3', 'only the height'],
+    ['#c=QuA', 'only the cells'],
+    ['#w=101&h=1&c=A', 'size out of range'],
+    ['#w=4&h=3&c=QuA', 'a valid link'],
+  ])('treats %j as a share link (%s)', (hash) => {
+    expect(looksLikeShareLink(hash)).toBe(true)
+  })
+
+  it.each([
+    ['', 'empty'],
+    ['#', 'just the #'],
+    ['#about', 'an anchor'],
+    ['#wrap=1', 'only wrap'],
+    ['#width=4&cells=Q', 'other keys'],
+  ])('does not treat %j as a share link (%s)', (hash) => {
+    expect(looksLikeShareLink(hash)).toBe(false)
   })
 })

@@ -97,3 +97,14 @@ export const decodeBoard = (hash: string): SharedBoard | null => {
   )
   return { grid, wrap: params.get('wrap') === '1' }
 }
+
+/**
+ * Whether `hash` (with or without the leading `#`) looks like a share link,
+ * i.e. has a `w`, `h` or `c` key, even if `decodeBoard` can't read it (e.g. a
+ * link cut off in a chat or mistyped). Other hashes (empty, an unrelated
+ * anchor) don't.
+ */
+export const looksLikeShareLink = (hash: string): boolean => {
+  const params = new URLSearchParams(hash.replace(/^#/, ''))
+  return ['w', 'h', 'c'].some((key) => params.has(key))
+}

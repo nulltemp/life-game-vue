@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import LifeGame from '@/components/LifeGame.vue'
 import { decodeBoard, encodeBoard } from '@/utils/share'
@@ -14,6 +14,11 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 }
+
+// Unmount every wrapper after its test, so a component left mounted doesn't
+// keep its window listeners (e.g. hashchange, which drops a broken share
+// link's hash) and react to later tests
+enableAutoUnmount(afterEach)
 
 const UNCHANGING = 'The board is no longer changing.'
 
@@ -572,13 +577,52 @@ describe('LifeGame.vue', () => {
       }
     })
 
-    it('ignores an invalid hash and keeps the glider', async () => {
-      window.history.replaceState(null, '', '/#w=4&h=3&c=Q')
+    it('keeps the glider for a broken link, says so and drops the hash', async () => {
+      window.history.replaceState(null, '', '/?x=1#w=4&h=3&c=Q')
       const wrapper = mountLifeGame()
       await wrapper.vm.$nextTick()
       expect(wrapper.findAll('.box')).toHaveLength(100)
       expect(liveIndexes(wrapper)).toEqual([12, 23, 31, 32, 33])
+      const message = wrapper.find('.copy-message')
+      expect(message.text()).toBe(
+        "This link's board couldn't be read; it may have been cut off.",
+      )
+      expect(message.element.parentElement!.getAttribute('role')).toBe('status')
+      expect(window.location.hash).toBe('')
+      expect(window.location.pathname + window.location.search).toBe('/?x=1')
     })
+
+    it('keeps the board for a broken link opened in the same tab', async () => {
+      const wrapper = mountLifeGame()
+      try {
+        await wrapper.findAll('.box')[0].trigger('pointerdown')
+        window.history.replaceState(null, '', '/#w=10&h=10&c=AAA')
+        window.dispatchEvent(new HashChangeEvent('hashchange'))
+        await wrapper.vm.$nextTick()
+        expect(liveIndexes(wrapper)).toEqual([0, 12, 23, 31, 32, 33])
+        expect(wrapper.find('.copy-message').text()).toContain(
+          "couldn't be read",
+        )
+        expect(window.location.hash).toBe('')
+        // The next edit clears the message like any other
+        await wrapper.findAll('.box')[1].trigger('pointerdown')
+        expect(wrapper.find('.copy-message').exists()).toBe(false)
+      } finally {
+        wrapper.unmount()
+      }
+    })
+
+    it.each(['#about', '#wrap=1'])(
+      'ignores a hash that is not a share link (%s)',
+      async (hash) => {
+        window.history.replaceState(null, '', `/${hash}`)
+        const wrapper = mountLifeGame()
+        await wrapper.vm.$nextTick()
+        expect(liveIndexes(wrapper)).toEqual([12, 23, 31, 32, 33])
+        expect(wrapper.find('.copy-message').exists()).toBe(false)
+        expect(window.location.hash).toBe(hash)
+      },
+    )
 
     it('copies a link to the current board and says so', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined)

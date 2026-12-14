@@ -203,7 +203,7 @@ import { isSameGrid, nextGeneration } from '@/utils/life'
 import { cellsOnLine, type Cell } from '@/utils/line'
 import { findPattern, PATTERNS, placePattern } from '@/utils/patterns'
 import { parseRle, toRle } from '@/utils/rle'
-import { decodeBoard, encodeBoard } from '@/utils/share'
+import { decodeBoard, encodeBoard, looksLikeShareLink } from '@/utils/share'
 import { track } from '@/utils/analytics'
 import {
   copyLinkEvent,
@@ -704,12 +704,20 @@ const loadRle = () => {
 
 // Sharing: a link to the current board carries it and the Wrap edges setting
 // in the URL hash (see src/utils/share.ts). Opening such a link loads that
-// board and setting instead of the glider; an invalid hash is ignored. Opening one in a tab already on this
-// page only changes the hash (no reload), so this also runs on hashchange
-// (copyLink's replaceState doesn't fire it)
+// board and setting instead of the glider. A hash that looks like a share link
+// but can't be read (cut off in a chat, mistyped) leaves the board as it is,
+// says so in the copy message's status line and is dropped from the address
+// bar, so the broken link isn't passed on; any other hash is ignored (#105).
+// Opening one in a tab already on this page only changes the hash (no
+// reload), so this also runs on hashchange (copyLink's replaceState doesn't
+// fire it)
 const loadSharedBoard = () => {
   const shared = decodeBoard(window.location.hash)
   if (!shared) {
+    if (looksLikeShareLink(window.location.hash)) {
+      copyMessage.value = BROKEN_LINK_MESSAGE
+      clearShareHash()
+    }
     return
   }
   const board = shared.grid
@@ -733,6 +741,8 @@ const loadSharedBoard = () => {
 
 // Announced in a role="status" line; cleared whenever the board changes
 const copyMessage = ref('')
+const BROKEN_LINK_MESSAGE =
+  "This link's board couldn't be read; it may have been cut off."
 
 // Once the board differs from the one in the hash (a shared link, or Copy
 // link), drop the hash, so a reload or the address bar never brings back the

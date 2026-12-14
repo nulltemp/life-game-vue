@@ -411,6 +411,27 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box').eq(0).should('have.class', 'death')
   })
 
+  it('should say so when a shared link is cut off', () => {
+    // A 4x3 glider's link with the end of its cells cut off
+    cy.visit('/#w=4&h=3&c=Q')
+    cy.get('.copy-message')
+      .should('be.visible')
+      .and('contain.text', "This link's board couldn't be read")
+      .parent()
+      .should('have.attr', 'role', 'status')
+    // The glider stays, and the broken link is dropped from the address bar
+    cy.get('.box').should('have.length', 100)
+    cy.get('.box.live').should('have.length', 5)
+    cy.location('hash').should('equal', '')
+  })
+
+  it('should not mention a link for an unrelated hash', () => {
+    cy.visit('/#about')
+    cy.get('.box').should('have.length', 100)
+    cy.get('.copy-message').should('not.exist')
+    cy.location('hash').should('equal', '#about')
+  })
+
   it('should put the board into the URL with Copy link', () => {
     cy.get('.box').first().click()
     cy.contains('button', 'Copy link').click()

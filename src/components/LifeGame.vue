@@ -678,7 +678,10 @@ const placeSelectedPattern = () => {
 // Nothing about either is sent to analytics
 const rleText = ref('')
 // Announced in a role="status" line under the field: what was loaded, or why
-// the text couldn't be; cleared when the text changes
+// the text couldn't be; cleared when the text changes and whenever the board
+// changes (boardChanged, or a shared board loaded), so it never describes a
+// board that is no longer on screen (#111). loadRle sets it after
+// boardChanged, so the message about the pattern just loaded stays
 const rleMessage = ref('')
 watch(rleText, () => {
   rleMessage.value = ''
@@ -726,6 +729,7 @@ const loadSharedBoard = () => {
   wrapEdges.value = shared.wrap
   isUnchanging.value = false
   copyMessage.value = ''
+  rleMessage.value = ''
   dataMap.value = board
   height.value = board.length
   width.value = board[0].length
@@ -759,6 +763,7 @@ const clearShareHash = () => {
 // Every edit, step, Random and Clear: the copied link no longer matches
 const boardChanged = () => {
   copyMessage.value = ''
+  rleMessage.value = ''
   clearShareHash()
 }
 

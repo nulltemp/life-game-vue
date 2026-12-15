@@ -1170,6 +1170,31 @@ describe('LifeGame.vue', () => {
       expect(wrapper.find('.rle-message').exists()).toBe(false)
     })
 
+    it('hides the message once the board changes', async () => {
+      const wrapper = mountLifeGame()
+      await load(wrapper, 'bo$2bo$3o!')
+      expect(wrapper.find('.rle-message').text()).toBe('Loaded a 3×3 pattern.')
+      await button(wrapper, 'Clear').trigger('click')
+      expect(wrapper.find('.rle-message').exists()).toBe(false)
+
+      // An error is hidden too, e.g. by placing a preset
+      await load(wrapper, 'x = 3, y = 3, rule = B36/S23\nbo$2bo$3o!')
+      expect(wrapper.find('.rle-message').text()).toContain(
+        "Couldn't load the pattern",
+      )
+      await wrapper.findComponent({ name: 'VSelect' }).setValue('pulsar')
+      await button(wrapper, 'Place').trigger('click')
+      expect(wrapper.find('.rle-message').exists()).toBe(false)
+
+      // And by opening a shared board in the same tab
+      await load(wrapper, 'bo$2bo$3o!')
+      expect(wrapper.find('.rle-message').exists()).toBe(true)
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('.rle-message').exists()).toBe(false)
+    })
+
     it('copies the board as RLE and says so', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined)
       stubClipboard(writeText)

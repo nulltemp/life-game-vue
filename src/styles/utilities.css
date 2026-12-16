@@ -85,12 +85,14 @@
     font-family: var(--v-font-body, 'Roboto', sans-serif);
   }
 }
-/* The Start/Stop button's color="red" (not a theme color, so Vuetify uses .bg-red) */
+/* The Stop button's color="red-darken-2" (not a theme color, so Vuetify uses
+   .bg-red-darken-2). White on it is about 4.98:1, above AA's 4.5:1 in both
+   themes; plain red (#f44336) was only about 3.68:1 (#109) */
 @layer vuetify-utilities.theme-background {
-  .bg-red {
-    background-color: #f44336;
+  .bg-red-darken-2 {
+    background-color: #d32f2f;
   }
-  .bg-red {
+  .bg-red-darken-2 {
     color: #ffffff;
   }
 }

@@ -130,7 +130,7 @@
       <v-btn
         ref="startButton"
         @click="changeStartStatus"
-        :color="isStarted ? 'red' : 'primary'"
+        :color="isStarted ? 'red-darken-2' : 'primary'"
         size="large"
         block
         class="mb-2"

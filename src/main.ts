@@ -17,6 +17,12 @@ const vuetify = createVuetify({
       // 4.5:1 (#79); 0.7 (the dark theme's default) gives #646464, about 5.9:1.
       // Merged onto the defaults, so the other variables are unchanged
       light: { variables: { 'medium-emphasis-opacity': 0.7 } },
+      // The dark default primary #2196F3 gets white text (on-primary), about
+      // 3.12:1, so the Start button failed WCAG AA's 4.5:1 (#114). Black text
+      // on it is about 6.72:1. Darkening primary instead would also darken the
+      // live cells (.live) against the dead ones' #212121 (now about 5.15:1;
+      // #1976D2, the darkest blue with 4.5:1 for white, drops it to 3.5:1)
+      dark: { colors: { 'on-primary': '#000000' } },
     },
   },
 })

@@ -9,8 +9,8 @@ import type { AxeResults, ElementContext, RunOptions } from 'axe-core'
 // Besides each page as loaded, `/` is checked in states the first paint doesn't
 // show (#109): a running simulation (the red Stop button) and the status lines
 // (the "no longer changing", RLE and copy messages). axe reports text on a
-// v-btn as incomplete rather than checking it, so the Stop button's contrast
-// is also computed here.
+// v-btn as incomplete rather than checking it, so the Start (#114) and Stop
+// buttons' contrast is also computed here.
 
 type AxeApi = {
   run: (context: ElementContext, options: RunOptions) => Promise<AxeResults>
@@ -117,6 +117,17 @@ describe('Accessibility (axe, WCAG 2.x A/AA)', () => {
       for (const path of PAGES) {
         it(`${path} has no violations in the ${scheme} color scheme at ${viewport.name} width`, () => {
           visitIn(scheme, viewport, path)
+          if (path === '/') {
+            // The Start button (#114): text on primary, which in the dark
+            // theme was white on #2196F3 (about 3.12:1). axe leaves v-btn
+            // text contrast "incomplete" (see the Stop button below)
+            cy.contains('button', 'Start').then(($button) => {
+              const style = getComputedStyle($button[0])
+              expect(
+                contrastRatio(style.color, style.backgroundColor),
+              ).to.be.at.least(4.5)
+            })
+          }
           checkA11y()
         })
       }

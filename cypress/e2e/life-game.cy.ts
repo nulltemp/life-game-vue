@@ -199,6 +199,42 @@ describe('Life Game E2E Tests', () => {
     cell(1, 3).should('have.class', 'live')
   })
 
+  it('should not draw a line to where the pointer comes back onto the board', () => {
+    cy.contains('button', 'Clear').click()
+
+    // Leave the board after (0, 2) and come back in on (9, 7): nothing is
+    // painted between the two (#110)
+    cell(0, 2).trigger('pointerdown', pointer)
+    cy.get('.map').trigger('pointerleave', pointer)
+    cell(9, 7).trigger('pointermove', pointer)
+    cell(9, 5).trigger('pointermove', pointer)
+    cell(9, 5).trigger('pointerup', pointer)
+    cy.get('.box.live').should('have.length', 4)
+    for (const [i, j] of [
+      [0, 2],
+      [9, 5],
+      [9, 6],
+      [9, 7],
+    ]) {
+      cell(i, j).should('have.class', 'live')
+    }
+  })
+
+  it('should follow only the pointer that started the drag', () => {
+    cy.contains('button', 'Clear').click()
+    const second = { ...pointer, pointerId: 2, isPrimary: false }
+
+    // A second finger neither paints nor ends the first one's drag (#110)
+    cell(0, 0).trigger('pointerdown', pointer)
+    cell(5, 5).trigger('pointerdown', second)
+    cell(9, 9).trigger('pointermove', second)
+    cell(9, 9).trigger('pointerup', second)
+    cell(0, 3).trigger('pointermove', pointer)
+    cell(0, 3).trigger('pointerup', pointer)
+    cy.get('.box.live').should('have.length', 4)
+    for (let j = 0; j <= 3; j++) cell(0, j).should('have.class', 'live')
+  })
+
   it('should advance one generation with Step', () => {
     cy.contains('button', 'Step').click()
     cy.contains('Generation: 1').should('be.visible')

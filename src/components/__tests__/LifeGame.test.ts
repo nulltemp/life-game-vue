@@ -64,7 +64,7 @@ describe('LifeGame.vue', () => {
     const wrapper = mountLifeGame()
     const press = async (index: number) => {
       await wrapper.findAll('.box')[index].trigger('pointerdown')
-      window.dispatchEvent(new Event('pointerup'))
+      window.dispatchEvent(new PointerEvent('pointerup'))
     }
     expect(wrapper.findAll('.box')[0].classes()).toContain('death')
 
@@ -85,7 +85,7 @@ describe('LifeGame.vue', () => {
     for (const index of [11, 12, 13]) {
       await box(index).trigger('pointermove')
     }
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     // Moving after release paints nothing
     await box(14).trigger('pointermove')
     expect(liveIndexes(wrapper)).toEqual([10, 11, 12, 13, 23, 31, 32, 33])
@@ -94,7 +94,7 @@ describe('LifeGame.vue', () => {
     await box(31).trigger('pointerdown')
     await box(32).trigger('pointermove')
     await box(33).trigger('pointermove')
-    window.dispatchEvent(new Event('pointercancel'))
+    window.dispatchEvent(new PointerEvent('pointercancel'))
     expect(liveIndexes(wrapper)).toEqual([10, 11, 12, 13, 23])
   })
 
@@ -107,7 +107,7 @@ describe('LifeGame.vue', () => {
     await box(50).trigger('pointerdown')
     await box(54).trigger('pointermove')
     await box(87).trigger('pointermove')
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     expect(liveIndexes(wrapper)).toEqual([
       12, 23, 31, 32, 33, 50, 51, 52, 53, 54, 65, 76, 87,
     ])
@@ -115,10 +115,68 @@ describe('LifeGame.vue', () => {
     // A new drag doesn't connect to where the last one ended
     await box(0).trigger('pointerdown')
     await box(2).trigger('pointermove')
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     expect(liveIndexes(wrapper)).toEqual([
       0, 1, 2, 12, 23, 31, 32, 33, 50, 51, 52, 53, 54, 65, 76, 87,
     ])
+  })
+
+  it("doesn't draw a line to where the pointer comes back onto the board (#110)", async () => {
+    const wrapper = mountLifeGame()
+    const box = (index: number) => wrapper.findAll('.box')[index]
+    const map = wrapper.find('.map')
+
+    // A mouse: press on row 1, column 3, leave the board and come back in on
+    // row 9, column 8, then move on to row 9, column 6
+    await box(3).trigger('pointerdown')
+    await map.trigger('pointerleave')
+    await box(98).trigger('pointermove')
+    await box(96).trigger('pointermove')
+    window.dispatchEvent(new PointerEvent('pointerup'))
+    expect(liveIndexes(wrapper)).toEqual([3, 12, 23, 31, 32, 33, 96, 97, 98])
+
+    // A touch pointer stays captured, so its moves off the board still reach
+    // .map, but over something that isn't a cell
+    await box(70).trigger('pointerdown')
+    await map.trigger('pointermove')
+    await box(75).trigger('pointermove')
+    window.dispatchEvent(new PointerEvent('pointerup'))
+    expect(liveIndexes(wrapper)).toEqual([
+      3, 12, 23, 31, 32, 33, 70, 75, 96, 97, 98,
+    ])
+  })
+
+  it('follows only the pointer that started the drag (#110)', async () => {
+    const wrapper = mountLifeGame()
+    const box = (index: number) => wrapper.findAll('.box')[index]
+    const first = { pointerId: 1, isPrimary: true }
+    const second = { pointerId: 2, isPrimary: false }
+
+    await box(0).trigger('pointerdown', first)
+    // A second finger neither paints nor moves the line's start
+    await box(9).trigger('pointerdown', second)
+    await box(90).trigger('pointermove', second)
+    await box(2).trigger('pointermove', first)
+    // Lifting the second finger doesn't end the drag
+    window.dispatchEvent(new PointerEvent('pointerup', second))
+    await box(4).trigger('pointermove', first)
+    expect(liveIndexes(wrapper)).toEqual([0, 1, 2, 3, 4, 12, 23, 31, 32, 33])
+
+    window.dispatchEvent(new PointerEvent('pointerup', first))
+    await box(6).trigger('pointermove', first)
+    expect(liveIndexes(wrapper)).toEqual([0, 1, 2, 3, 4, 12, 23, 31, 32, 33])
+  })
+
+  it('starts over on a new primary press even if a release was missed', async () => {
+    const wrapper = mountLifeGame()
+    const box = (index: number) => wrapper.findAll('.box')[index]
+
+    await box(0).trigger('pointerdown', { pointerId: 1, isPrimary: true })
+    // No pointerup for pointer 1: the next press starts a new drag
+    await box(50).trigger('pointerdown', { pointerId: 3, isPrimary: true })
+    await box(52).trigger('pointermove', { pointerId: 3, isPrimary: true })
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 3 }))
+    expect(liveIndexes(wrapper)).toEqual([0, 12, 23, 31, 32, 33, 50, 51, 52])
   })
 
   it('ignores presses with a non-primary button', async () => {
@@ -340,7 +398,7 @@ describe('LifeGame.vue', () => {
 
     // Editing the board hides the message again
     await wrapper.findAll('.box')[0].trigger('pointerdown')
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     expect(wrapper.text()).not.toContain(UNCHANGING)
   })
 
@@ -484,7 +542,7 @@ describe('LifeGame.vue', () => {
 
     // A pointer click follows the pointerdown that already toggled the cell
     await cell().trigger('pointerdown')
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     await cell().trigger('click', { detail: 1 })
     expect(cell().classes()).toContain('live')
   })
@@ -649,7 +707,7 @@ describe('LifeGame.vue', () => {
 
         // Editing the board hides the message
         await wrapper.findAll('.box')[0].trigger('pointerdown')
-        window.dispatchEvent(new Event('pointerup'))
+        window.dispatchEvent(new PointerEvent('pointerup'))
         expect(wrapper.find('.copy-message').exists()).toBe(false)
       } finally {
         delete (navigator as { clipboard?: unknown }).clipboard
@@ -698,7 +756,7 @@ describe('LifeGame.vue', () => {
       expect(window.location.hash).toBe('#w=4&h=3&c=QuA')
 
       await wrapper.findAll('.box')[0].trigger('pointerdown')
-      window.dispatchEvent(new Event('pointerup'))
+      window.dispatchEvent(new PointerEvent('pointerup'))
       expect(window.location.hash).toBe('')
       // Only the hash goes; the path and query stay
       expect(window.location.pathname + window.location.search).toBe('/?x=1')
@@ -906,7 +964,7 @@ describe('LifeGame.vue', () => {
       await button('Clear').trigger('click')
       for (const index of [40, 50, 60]) {
         await wrapper.findAll('.box')[index].trigger('pointerdown')
-        window.dispatchEvent(new Event('pointerup'))
+        window.dispatchEvent(new PointerEvent('pointerup'))
       }
 
       await button('Start').trigger('click')
@@ -1022,7 +1080,7 @@ describe('LifeGame.vue', () => {
       try {
         // Draw something of our own first: the glider plus one cell
         await wrapper.findAll('.box')[99].trigger('pointerdown')
-        window.dispatchEvent(new Event('pointerup'))
+        window.dispatchEvent(new PointerEvent('pointerup'))
         const drawn = [...GLIDER, 99]
         expect(liveIndexes(wrapper)).toEqual(drawn)
 
@@ -1068,7 +1126,7 @@ describe('LifeGame.vue', () => {
       await wrapper.findAll('.box')[44].trigger('pointerdown')
       await wrapper.findAll('.box')[45].trigger('pointermove')
       await wrapper.findAll('.box')[46].trigger('pointermove')
-      window.dispatchEvent(new Event('pointerup'))
+      window.dispatchEvent(new PointerEvent('pointerup'))
       expect(liveIndexes(wrapper)).toEqual([44, 45, 46])
 
       await button(wrapper, /^Step$/).trigger('click')
@@ -1213,7 +1271,7 @@ describe('LifeGame.vue', () => {
 
       // Editing the board hides the message
       await wrapper.findAll('.box')[0].trigger('pointerdown')
-      window.dispatchEvent(new Event('pointerup'))
+      window.dispatchEvent(new PointerEvent('pointerup'))
       expect(wrapper.find('.copy-message').exists()).toBe(false)
     })
 
@@ -1262,7 +1320,7 @@ describe('LifeGame.vue', () => {
     it('sends nothing on load without a shared board, or on edits', async () => {
       const wrapper = mountLifeGame()
       await wrapper.findAll('.box')[0].trigger('pointerdown')
-      window.dispatchEvent(new Event('pointerup'))
+      window.dispatchEvent(new PointerEvent('pointerup'))
       await button(wrapper, 'Step').trigger('click')
       await button(wrapper, 'Random').trigger('click')
       await button(wrapper, 'Clear').trigger('click')

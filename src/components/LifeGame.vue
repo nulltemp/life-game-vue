@@ -13,6 +13,7 @@
         }"
         @pointerdown="startPaint"
         @pointermove="continuePaint"
+        @pointerleave="leavePaint"
         @keydown="moveFocus"
         @click="toggleByKeyboard"
         @focusin="onCellFocus"
@@ -267,8 +268,17 @@ const clampSize = (value: number | string, current: number): number => {
 // need no listeners of their own
 let paintValue: number | null = null
 // The cell painted last. Browsers coalesce pointermove to about one per frame,
-// so a fast drag can skip cells; the line from here to the new cell fills them
+// so a fast drag can skip cells; the line from here to the new cell fills them.
+// Reset whenever the pointer leaves the board, so coming back in somewhere else
+// paints only the cell it comes back on, not a line to where it left (#110)
 let lastPaintedCell: Cell | null = null
+// The pointer drawing (the one that went down first): a second finger's moves
+// and release are ignored, so it neither draws a line between the two fingers
+// nor ends the drag (#110)
+let paintPointerId: number | null = null
+
+const isPaintPointer = (event: PointerEvent) =>
+  paintValue !== null && (event.pointerId ?? null) === paintPointerId
 
 // The cell under the pointer. Touch pointers stay captured by the element they
 // went down on, so look it up by position rather than trusting event.target
@@ -304,29 +314,44 @@ const startPaint = (event: PointerEvent) => {
   if (event.button > 0) {
     return
   }
+  // While a drag is going on, another finger of a multi-touch (not primary)
+  // doesn't draw. A new primary pointer (a mouse is always one) starts over,
+  // even if the last drag's release was missed
+  if (
+    paintValue !== null &&
+    !event.isPrimary &&
+    (event.pointerId ?? null) !== paintPointerId
+  ) {
+    return
+  }
   const cell = cellAt(event)
   if (!cell) {
     return
   }
   const [i, j] = cell
   paintValue = dataMap.value[i][j] === 1 ? 0 : 1
+  paintPointerId = event.pointerId ?? null
   paintCell(i, j, paintValue)
   lastPaintedCell = cell
 }
 
 const continuePaint = (event: PointerEvent) => {
-  if (paintValue === null) {
+  const value = paintValue
+  if (value === null || !isPaintPointer(event)) {
     return
   }
   const cell = cellAt(event)
   if (!cell) {
+    // Off the board: a touch pointer keeps sending moves to .map (it stays
+    // captured), so the next cell on the board starts a new line
+    lastPaintedCell = null
     return
   }
   const from = lastPaintedCell ?? cell
   for (const [i, j] of cellsOnLine(from, cell)) {
     // The board may have been resized since the last cell was painted
     if (j < (dataMap.value[i]?.length ?? 0)) {
-      paintCell(i, j, paintValue)
+      paintCell(i, j, value)
     }
   }
   lastPaintedCell = cell
@@ -412,9 +437,20 @@ const onCellFocus = (event: FocusEvent) => {
   }
 }
 
+// A mouse leaving the board sends no more moves to .map until it comes back
+const leavePaint = (event: PointerEvent) => {
+  if (isPaintPointer(event)) {
+    lastPaintedCell = null
+  }
+}
+
 // Listen on window so releasing the pointer outside the board also ends it
-const endPaint = () => {
+const endPaint = (event: PointerEvent) => {
+  if (!isPaintPointer(event)) {
+    return
+  }
   paintValue = null
+  paintPointerId = null
   lastPaintedCell = null
 }
 onMounted(() => {

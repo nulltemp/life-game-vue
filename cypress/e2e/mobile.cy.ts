@@ -78,6 +78,22 @@ describe('Phone width', () => {
     cell(2, 4).trigger('pointerup', pointer)
     cy.get('.box.live').should('have.length', 5)
     for (let j = 0; j <= 4; j++) cell(2, j).should('have.class', 'live')
+
+    // A touch pointer stays captured by .map, so moving off the board still
+    // sends it pointermoves, over the page outside the board: coming back in
+    // on (7, 4) paints only that cell, not a line from (4, 0) (#110)
+    cell(4, 0).trigger('pointerdown', pointer)
+    cy.get('.map').trigger('pointermove', {
+      ...pointer,
+      clientX: 0,
+      clientY: 0,
+      force: true,
+    })
+    cell(7, 4).trigger('pointermove', pointer)
+    cell(7, 4).trigger('pointerup', pointer)
+    cy.get('.box.live').should('have.length', 7)
+    cell(4, 0).should('have.class', 'live')
+    cell(7, 4).should('have.class', 'live')
   })
 
   it('should show the privacy policy without horizontal scroll', () => {

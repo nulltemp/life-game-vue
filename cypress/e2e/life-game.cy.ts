@@ -594,6 +594,35 @@ describe('Life Game E2E Tests', () => {
     })
   })
 
+  // cypress/support/hostingHeaders.ts adds _headers' CSP to every page and
+  // fails a test on any violation (#104); check that it is really enforced and
+  // that violations are caught, on both pages
+  for (const path of ['/', '/404.html']) {
+    it(`should run ${path} under the CSP from _headers`, () => {
+      cy.visit(path)
+      cy.document().then((doc) => {
+        // img-src has no data:, and script-src allows no inline scripts
+        const image = doc.createElement('img')
+        image.src =
+          'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+        doc.body.appendChild(image)
+        const script = doc.createElement('script')
+        script.textContent = 'window.__inlineScriptRan = true'
+        doc.body.appendChild(script)
+      })
+      cy.window().its('__inlineScriptRan', { log: false }).should('not.exist')
+      // Wait for both reports, then forget them so afterEach doesn't fail
+      cy.cspViolations()
+        .should((violations) => {
+          expect(violations.join('\n')).to.contain('img-src blocked data')
+          expect(violations.join('\n')).to.contain('script-src')
+        })
+        .then((violations) => {
+          violations.length = 0
+        })
+    })
+  }
+
   it('should build a sitemap that robots.txt points at', () => {
     cy.request('/sitemap.xml').then((response) => {
       expect(response.status).to.equal(200)

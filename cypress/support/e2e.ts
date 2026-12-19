@@ -15,6 +15,9 @@
 
 // Import commands.js using ES2015 syntax:
 import './commands'
+// The production response headers (CSP included) on every page, and CSP
+// violations failing the test (#104)
+import './hostingHeaders'
 
 // Alternatively you can use CommonJS syntax:
 // require('./commands')

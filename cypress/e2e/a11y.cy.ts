@@ -73,10 +73,25 @@ function visitIn(
   }
 }
 
+// The pages run under the production CSP (#104), which blocks eval and inline
+// scripts, so axe-core is loaded as a same-origin <script src>: the request
+// for AXE_PATH is answered with the file from node_modules and never reaches
+// the server
+const AXE_PATH = '/__e2e__/axe.min.js'
+
 function checkA11y() {
   cy.readFile('node_modules/axe-core/axe.min.js').then((source: string) => {
+    cy.intercept(
+      { method: 'GET', pathname: AXE_PATH },
+      { body: source, headers: { 'content-type': 'text/javascript' } },
+    )
+    cy.document().then((doc) => {
+      const script = doc.createElement('script')
+      script.src = AXE_PATH
+      doc.head.appendChild(script)
+    })
+    cy.window().its('axe', { log: false }).should('exist')
     cy.window().then((win) => {
-      ;(win as unknown as { eval: (code: string) => void }).eval(source)
       const axe = (win as unknown as { axe: AxeApi }).axe
       return cy
         .wrap(

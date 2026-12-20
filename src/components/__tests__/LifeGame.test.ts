@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import LifeGame from '@/components/LifeGame.vue'
 import { decodeBoard, encodeBoard } from '@/utils/share'
@@ -15,11 +15,17 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// Unmount every wrapper after its test, so a component left mounted doesn't
+// keep its window listeners (e.g. hashchange, which drops a broken share
+// link's hash) and react to later tests
+enableAutoUnmount(afterEach)
+
 const UNCHANGING = 'The board is no longer changing.'
 
-const mountLifeGame = () => {
+const mountLifeGame = (options: { attachTo?: HTMLElement } = {}) => {
   const wrapper = mount(LifeGame, {
     global: { plugins: [createVuetify()] },
+    ...options,
   })
   // The Pattern select's (closed) menu registers with Vuetify's overlay stack
   // through a 0ms setTimeout on mount; run it now, so getTimerCount() only
@@ -58,7 +64,7 @@ describe('LifeGame.vue', () => {
     const wrapper = mountLifeGame()
     const press = async (index: number) => {
       await wrapper.findAll('.box')[index].trigger('pointerdown')
-      window.dispatchEvent(new Event('pointerup'))
+      window.dispatchEvent(new PointerEvent('pointerup'))
     }
     expect(wrapper.findAll('.box')[0].classes()).toContain('death')
 
@@ -79,7 +85,7 @@ describe('LifeGame.vue', () => {
     for (const index of [11, 12, 13]) {
       await box(index).trigger('pointermove')
     }
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     // Moving after release paints nothing
     await box(14).trigger('pointermove')
     expect(liveIndexes(wrapper)).toEqual([10, 11, 12, 13, 23, 31, 32, 33])
@@ -88,7 +94,7 @@ describe('LifeGame.vue', () => {
     await box(31).trigger('pointerdown')
     await box(32).trigger('pointermove')
     await box(33).trigger('pointermove')
-    window.dispatchEvent(new Event('pointercancel'))
+    window.dispatchEvent(new PointerEvent('pointercancel'))
     expect(liveIndexes(wrapper)).toEqual([10, 11, 12, 13, 23])
   })
 
@@ -101,7 +107,7 @@ describe('LifeGame.vue', () => {
     await box(50).trigger('pointerdown')
     await box(54).trigger('pointermove')
     await box(87).trigger('pointermove')
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     expect(liveIndexes(wrapper)).toEqual([
       12, 23, 31, 32, 33, 50, 51, 52, 53, 54, 65, 76, 87,
     ])
@@ -109,10 +115,68 @@ describe('LifeGame.vue', () => {
     // A new drag doesn't connect to where the last one ended
     await box(0).trigger('pointerdown')
     await box(2).trigger('pointermove')
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     expect(liveIndexes(wrapper)).toEqual([
       0, 1, 2, 12, 23, 31, 32, 33, 50, 51, 52, 53, 54, 65, 76, 87,
     ])
+  })
+
+  it("doesn't draw a line to where the pointer comes back onto the board (#110)", async () => {
+    const wrapper = mountLifeGame()
+    const box = (index: number) => wrapper.findAll('.box')[index]
+    const map = wrapper.find('.map')
+
+    // A mouse: press on row 1, column 3, leave the board and come back in on
+    // row 9, column 8, then move on to row 9, column 6
+    await box(3).trigger('pointerdown')
+    await map.trigger('pointerleave')
+    await box(98).trigger('pointermove')
+    await box(96).trigger('pointermove')
+    window.dispatchEvent(new PointerEvent('pointerup'))
+    expect(liveIndexes(wrapper)).toEqual([3, 12, 23, 31, 32, 33, 96, 97, 98])
+
+    // A touch pointer stays captured, so its moves off the board still reach
+    // .map, but over something that isn't a cell
+    await box(70).trigger('pointerdown')
+    await map.trigger('pointermove')
+    await box(75).trigger('pointermove')
+    window.dispatchEvent(new PointerEvent('pointerup'))
+    expect(liveIndexes(wrapper)).toEqual([
+      3, 12, 23, 31, 32, 33, 70, 75, 96, 97, 98,
+    ])
+  })
+
+  it('follows only the pointer that started the drag (#110)', async () => {
+    const wrapper = mountLifeGame()
+    const box = (index: number) => wrapper.findAll('.box')[index]
+    const first = { pointerId: 1, isPrimary: true }
+    const second = { pointerId: 2, isPrimary: false }
+
+    await box(0).trigger('pointerdown', first)
+    // A second finger neither paints nor moves the line's start
+    await box(9).trigger('pointerdown', second)
+    await box(90).trigger('pointermove', second)
+    await box(2).trigger('pointermove', first)
+    // Lifting the second finger doesn't end the drag
+    window.dispatchEvent(new PointerEvent('pointerup', second))
+    await box(4).trigger('pointermove', first)
+    expect(liveIndexes(wrapper)).toEqual([0, 1, 2, 3, 4, 12, 23, 31, 32, 33])
+
+    window.dispatchEvent(new PointerEvent('pointerup', first))
+    await box(6).trigger('pointermove', first)
+    expect(liveIndexes(wrapper)).toEqual([0, 1, 2, 3, 4, 12, 23, 31, 32, 33])
+  })
+
+  it('starts over on a new primary press even if a release was missed', async () => {
+    const wrapper = mountLifeGame()
+    const box = (index: number) => wrapper.findAll('.box')[index]
+
+    await box(0).trigger('pointerdown', { pointerId: 1, isPrimary: true })
+    // No pointerup for pointer 1: the next press starts a new drag
+    await box(50).trigger('pointerdown', { pointerId: 3, isPrimary: true })
+    await box(52).trigger('pointermove', { pointerId: 3, isPrimary: true })
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 3 }))
+    expect(liveIndexes(wrapper)).toEqual([0, 12, 23, 31, 32, 33, 50, 51, 52])
   })
 
   it('ignores presses with a non-primary button', async () => {
@@ -325,11 +389,16 @@ describe('LifeGame.vue', () => {
     expect(wrapper.text()).toContain('Generation: 0')
     expect(vi.getTimerCount()).toBe(0)
     // Pressing Start did something visible: it says why nothing happened
-    expect(wrapper.find('[role="status"]').text()).toBe(UNCHANGING)
+    expect(
+      wrapper
+        .find('.unchanging-message')
+        .element.parentElement!.getAttribute('role'),
+    ).toBe('status')
+    expect(wrapper.find('.unchanging-message').text()).toBe(UNCHANGING)
 
     // Editing the board hides the message again
     await wrapper.findAll('.box')[0].trigger('pointerdown')
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     expect(wrapper.text()).not.toContain(UNCHANGING)
   })
 
@@ -473,9 +542,41 @@ describe('LifeGame.vue', () => {
 
     // A pointer click follows the pointerdown that already toggled the cell
     await cell().trigger('pointerdown')
-    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new PointerEvent('pointerup'))
     await cell().trigger('click', { detail: 1 })
     expect(cell().classes()).toContain('live')
+  })
+
+  it("doesn't let a held Enter click the cell again on every key repeat", async () => {
+    const wrapper = mount(LifeGame, {
+      global: { plugins: [createVuetify()] },
+      attachTo: document.body,
+    })
+    const cells = wrapper.findAll('.box')
+    const press = (target: Element, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      })
+      target.dispatchEvent(event)
+      return event
+    }
+    // The first press keeps its default action (the button's click)
+    expect(press(cells[0].element, { key: 'Enter' }).defaultPrevented).toBe(
+      false,
+    )
+    expect(press(cells[0].element, { key: ' ' }).defaultPrevented).toBe(false)
+    // An auto-repeated Enter is cancelled, so the browser clicks only once
+    expect(
+      press(cells[0].element, { key: 'Enter', repeat: true }).defaultPrevented,
+    ).toBe(true)
+    // Arrow keys still repeat
+    const arrow = press(cells[0].element, { key: 'ArrowRight', repeat: true })
+    expect(arrow.defaultPrevented).toBe(true)
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement).toBe(cells[1].element)
+    wrapper.unmount()
   })
 
   it('labels the interval slider with its visible label', () => {
@@ -534,13 +635,52 @@ describe('LifeGame.vue', () => {
       }
     })
 
-    it('ignores an invalid hash and keeps the glider', async () => {
-      window.history.replaceState(null, '', '/#w=4&h=3&c=Q')
+    it('keeps the glider for a broken link, says so and drops the hash', async () => {
+      window.history.replaceState(null, '', '/?x=1#w=4&h=3&c=Q')
       const wrapper = mountLifeGame()
       await wrapper.vm.$nextTick()
       expect(wrapper.findAll('.box')).toHaveLength(100)
       expect(liveIndexes(wrapper)).toEqual([12, 23, 31, 32, 33])
+      const message = wrapper.find('.copy-message')
+      expect(message.text()).toBe(
+        "This link's board couldn't be read; it may have been cut off.",
+      )
+      expect(message.element.parentElement!.getAttribute('role')).toBe('status')
+      expect(window.location.hash).toBe('')
+      expect(window.location.pathname + window.location.search).toBe('/?x=1')
     })
+
+    it('keeps the board for a broken link opened in the same tab', async () => {
+      const wrapper = mountLifeGame()
+      try {
+        await wrapper.findAll('.box')[0].trigger('pointerdown')
+        window.history.replaceState(null, '', '/#w=10&h=10&c=AAA')
+        window.dispatchEvent(new HashChangeEvent('hashchange'))
+        await wrapper.vm.$nextTick()
+        expect(liveIndexes(wrapper)).toEqual([0, 12, 23, 31, 32, 33])
+        expect(wrapper.find('.copy-message').text()).toContain(
+          "couldn't be read",
+        )
+        expect(window.location.hash).toBe('')
+        // The next edit clears the message like any other
+        await wrapper.findAll('.box')[1].trigger('pointerdown')
+        expect(wrapper.find('.copy-message').exists()).toBe(false)
+      } finally {
+        wrapper.unmount()
+      }
+    })
+
+    it.each(['#about', '#wrap=1'])(
+      'ignores a hash that is not a share link (%s)',
+      async (hash) => {
+        window.history.replaceState(null, '', `/${hash}`)
+        const wrapper = mountLifeGame()
+        await wrapper.vm.$nextTick()
+        expect(liveIndexes(wrapper)).toEqual([12, 23, 31, 32, 33])
+        expect(wrapper.find('.copy-message').exists()).toBe(false)
+        expect(window.location.hash).toBe(hash)
+      },
+    )
 
     it('copies a link to the current board and says so', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined)
@@ -567,7 +707,7 @@ describe('LifeGame.vue', () => {
 
         // Editing the board hides the message
         await wrapper.findAll('.box')[0].trigger('pointerdown')
-        window.dispatchEvent(new Event('pointerup'))
+        window.dispatchEvent(new PointerEvent('pointerup'))
         expect(wrapper.find('.copy-message').exists()).toBe(false)
       } finally {
         delete (navigator as { clipboard?: unknown }).clipboard
@@ -616,7 +756,7 @@ describe('LifeGame.vue', () => {
       expect(window.location.hash).toBe('#w=4&h=3&c=QuA')
 
       await wrapper.findAll('.box')[0].trigger('pointerdown')
-      window.dispatchEvent(new Event('pointerup'))
+      window.dispatchEvent(new PointerEvent('pointerup'))
       expect(window.location.hash).toBe('')
       // Only the hash goes; the path and query stay
       expect(window.location.pathname + window.location.search).toBe('/?x=1')
@@ -824,7 +964,7 @@ describe('LifeGame.vue', () => {
       await button('Clear').trigger('click')
       for (const index of [40, 50, 60]) {
         await wrapper.findAll('.box')[index].trigger('pointerdown')
-        window.dispatchEvent(new Event('pointerup'))
+        window.dispatchEvent(new PointerEvent('pointerup'))
       }
 
       await button('Start').trigger('click')
@@ -919,6 +1059,349 @@ describe('LifeGame.vue', () => {
       } finally {
         window.history.replaceState(null, '', '/')
       }
+    })
+  })
+
+  // Reset: back to the generation 0 board (#100)
+  describe('reset', () => {
+    const button = (wrapper: ReturnType<typeof mountLifeGame>, text: RegExp) =>
+      wrapper.findAll('button').find((b) => text.test(b.text()))!
+    const resetButton = (wrapper: ReturnType<typeof mountLifeGame>) =>
+      button(wrapper, /^Reset$/)
+    const GLIDER = [12, 23, 31, 32, 33]
+
+    it('is disabled at generation 0', () => {
+      const wrapper = mountLifeGame()
+      expect(resetButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it('stops the simulation and brings back the board it started from', async () => {
+      const wrapper = mountLifeGame({ attachTo: document.body })
+      try {
+        // Draw something of our own first: the glider plus one cell
+        await wrapper.findAll('.box')[99].trigger('pointerdown')
+        window.dispatchEvent(new PointerEvent('pointerup'))
+        const drawn = [...GLIDER, 99]
+        expect(liveIndexes(wrapper)).toEqual(drawn)
+
+        await button(wrapper, /^Start$/).trigger('click')
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(wrapper.text()).toContain('Generation: 3')
+        expect(resetButton(wrapper).attributes('disabled')).toBeUndefined()
+
+        await resetButton(wrapper).trigger('click')
+        expect(liveIndexes(wrapper)).toEqual(drawn)
+        expect(wrapper.text()).toContain('Generation: 0')
+        expect(button(wrapper, /^(Start|Stop)$/).text()).toBe('Start')
+        expect(vi.getTimerCount()).toBe(0)
+        expect(resetButton(wrapper).attributes('disabled')).toBeDefined()
+        // Focus goes to Start instead of the now disabled button
+        expect(document.activeElement).toBe(button(wrapper, /^Start$/).element)
+        // And it runs the same way again
+        await button(wrapper, /^Step$/).trigger('click')
+        expect(liveIndexes(wrapper)).toEqual([21, 23, 32, 33, 42])
+      } finally {
+        wrapper.unmount()
+      }
+    })
+
+    it('keeps Wrap edges and resets a board stepped after Reset again', async () => {
+      const wrapper = mountLifeGame()
+      await wrapSwitchOf(wrapper).setValue(true)
+      await button(wrapper, /^Step$/).trigger('click')
+      await button(wrapper, /^Step$/).trigger('click')
+      await resetButton(wrapper).trigger('click')
+      expect(liveIndexes(wrapper)).toEqual(GLIDER)
+      expect(wrapSwitchOf(wrapper).element.checked).toBe(true)
+      await button(wrapper, /^Step$/).trigger('click')
+      await resetButton(wrapper).trigger('click')
+      expect(liveIndexes(wrapper)).toEqual(GLIDER)
+    })
+
+    it('goes back to the board edited at generation 0, not an earlier one', async () => {
+      const wrapper = mountLifeGame()
+      await button(wrapper, /^Step$/).trigger('click')
+      await button(wrapper, /^Clear$/).trigger('click')
+      expect(resetButton(wrapper).attributes('disabled')).toBeDefined()
+      await wrapper.findAll('.box')[44].trigger('pointerdown')
+      await wrapper.findAll('.box')[45].trigger('pointermove')
+      await wrapper.findAll('.box')[46].trigger('pointermove')
+      window.dispatchEvent(new PointerEvent('pointerup'))
+      expect(liveIndexes(wrapper)).toEqual([44, 45, 46])
+
+      await button(wrapper, /^Step$/).trigger('click')
+      expect(liveIndexes(wrapper)).toEqual([35, 45, 55])
+      await resetButton(wrapper).trigger('click')
+      expect(liveIndexes(wrapper)).toEqual([44, 45, 46])
+    })
+
+    it('drops the shared link hash, since the board changes', async () => {
+      window.history.replaceState(null, '', '/')
+      try {
+        const wrapper = mountLifeGame()
+        await button(wrapper, /^Step$/).trigger('click')
+        window.history.replaceState(null, '', '/#w=1')
+        await resetButton(wrapper).trigger('click')
+        expect(window.location.hash).toBe('')
+      } finally {
+        window.history.replaceState(null, '', '/')
+      }
+    })
+  })
+
+  // RLE import/export (#101)
+  describe('rle', () => {
+    const button = (wrapper: ReturnType<typeof mountLifeGame>, text: string) =>
+      wrapper.findAll('button').find((b) => b.text() === text)!
+    const rleField = (wrapper: ReturnType<typeof mountLifeGame>) =>
+      wrapper.find<HTMLTextAreaElement>('.rle-input textarea')
+    const load = async (
+      wrapper: ReturnType<typeof mountLifeGame>,
+      text: string,
+    ) => {
+      await rleField(wrapper).setValue(text)
+      await button(wrapper, 'Load RLE').trigger('click')
+    }
+    const stubClipboard = (writeText: (text: string) => Promise<void>) => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      })
+    }
+
+    afterEach(() => {
+      delete (navigator as { clipboard?: unknown }).clipboard
+      window.history.replaceState(null, '', '/')
+    })
+
+    it('labels the RLE field with a visible label and aria-label', () => {
+      const wrapper = mountLifeGame()
+      const textarea = rleField(wrapper)
+      expect(textarea.attributes('aria-label')).toBe('RLE pattern')
+      const label = wrapper.find(`label[for="${textarea.attributes('id')}"]`)
+      expect(label.text()).toBe('RLE pattern')
+    })
+
+    it('places a pasted pattern in the middle like a preset', async () => {
+      const wrapper = mountLifeGame()
+      await load(wrapper, '#N Blinker\nx = 3, y = 1, rule = B3/S23\n3o!')
+      expect(wrapper.findAll('.box')).toHaveLength(100)
+      expect(liveIndexes(wrapper)).toEqual([43, 44, 45])
+      expect(wrapper.find('.rle-message').text()).toBe('Loaded a 3×1 pattern.')
+    })
+
+    it('grows a board too small for the pattern', async () => {
+      const wrapper = mountLifeGame()
+      await load(wrapper, 'x = 20, y = 3\n20o$$20o!')
+      expect(wrapper.findAll('.box')).toHaveLength(10 * 24)
+      expect(liveIndexes(wrapper)).toHaveLength(40)
+      const inputs = wrapper.findAll<HTMLInputElement>('input[type="number"]')
+      expect(inputs[0].element.value).toBe('10')
+      expect(inputs[1].element.value).toBe('24')
+    })
+
+    it('stops the simulation, resets the counter and drops the shared link', async () => {
+      const wrapper = mountLifeGame()
+      await button(wrapper, 'Start').trigger('click')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(wrapper.text()).toContain('Generation: 1')
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA')
+
+      await load(wrapper, 'bo$2bo$3o!')
+      expect(button(wrapper, 'Start')).toBeDefined()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(wrapper.text()).toContain('Generation: 0')
+      expect(window.location.hash).toBe('')
+    })
+
+    it('reports invalid input and keeps the board', async () => {
+      const wrapper = mountLifeGame()
+      await load(wrapper, 'x = 3, y = 3, rule = B36/S23\nbo$2bo$3o!')
+      expect(liveIndexes(wrapper)).toEqual([12, 23, 31, 32, 33])
+      const message = wrapper.find('.rle-message')
+      expect(message.text()).toContain("Couldn't load the pattern")
+      expect(message.text()).toContain('B36/S23')
+      expect(message.element.parentElement!.getAttribute('role')).toBe('status')
+
+      // Editing the text hides the message
+      await rleField(wrapper).setValue('bo$2bo$3o!')
+      expect(wrapper.find('.rle-message').exists()).toBe(false)
+    })
+
+    it('hides the message once the board changes', async () => {
+      const wrapper = mountLifeGame()
+      await load(wrapper, 'bo$2bo$3o!')
+      expect(wrapper.find('.rle-message').text()).toBe('Loaded a 3×3 pattern.')
+      await button(wrapper, 'Clear').trigger('click')
+      expect(wrapper.find('.rle-message').exists()).toBe(false)
+
+      // An error is hidden too, e.g. by placing a preset
+      await load(wrapper, 'x = 3, y = 3, rule = B36/S23\nbo$2bo$3o!')
+      expect(wrapper.find('.rle-message').text()).toContain(
+        "Couldn't load the pattern",
+      )
+      await wrapper.findComponent({ name: 'VSelect' }).setValue('pulsar')
+      await button(wrapper, 'Place').trigger('click')
+      expect(wrapper.find('.rle-message').exists()).toBe(false)
+
+      // And by opening a shared board in the same tab
+      await load(wrapper, 'bo$2bo$3o!')
+      expect(wrapper.find('.rle-message').exists()).toBe(true)
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('.rle-message').exists()).toBe(false)
+    })
+
+    it('copies the board as RLE and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      stubClipboard(writeText)
+      const wrapper = mountLifeGame()
+      await button(wrapper, 'Start').trigger('click')
+      await button(wrapper, 'Copy RLE').trigger('click')
+      await flushPromises()
+      // Paused, so the copied pattern is the board on screen
+      expect(vi.getTimerCount()).toBe(0)
+      expect(writeText).toHaveBeenCalledWith(
+        'x = 3, y = 3, rule = B3/S23\nbo$2bo$3o!\n',
+      )
+      expect(wrapper.find('.copy-message').text()).toBe(
+        'RLE copied to the clipboard.',
+      )
+
+      // Editing the board hides the message
+      await wrapper.findAll('.box')[0].trigger('pointerdown')
+      window.dispatchEvent(new PointerEvent('pointerup'))
+      expect(wrapper.find('.copy-message').exists()).toBe(false)
+    })
+
+    it('puts the RLE in the field when the clipboard is unavailable', async () => {
+      stubClipboard(vi.fn().mockRejectedValue(new Error('denied')))
+      const wrapper = mountLifeGame()
+      await button(wrapper, 'Copy RLE').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.copy-message').text()).toContain("Couldn't copy")
+      expect(rleField(wrapper).element.value).toBe(
+        'x = 3, y = 3, rule = B3/S23\nbo$2bo$3o!\n',
+      )
+    })
+
+    it('loads a copied board back unchanged', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      stubClipboard(writeText)
+      const wrapper = mountLifeGame()
+      await button(wrapper, 'Random').trigger('click')
+      const before = liveIndexes(wrapper).length
+      await button(wrapper, 'Copy RLE').trigger('click')
+      await flushPromises()
+      await load(wrapper, writeText.mock.calls[0][0] as string)
+      expect(liveIndexes(wrapper)).toHaveLength(before)
+    })
+  })
+
+  // GA4 events (#94): window.gtag exists only on the production host
+  describe('analytics', () => {
+    const gtag = vi.fn()
+    const sentEvents = () =>
+      gtag.mock.calls.map(([, name, params]) => ({ name, params }))
+    const button = (wrapper: ReturnType<typeof mountLifeGame>, text: string) =>
+      wrapper.findAll('button').find((b) => b.text() === text)!
+
+    beforeEach(() => {
+      gtag.mockReset()
+      window.gtag = gtag
+    })
+
+    afterEach(() => {
+      delete window.gtag
+      window.history.replaceState(null, '', '/')
+    })
+
+    it('sends nothing on load without a shared board, or on edits', async () => {
+      const wrapper = mountLifeGame()
+      await wrapper.findAll('.box')[0].trigger('pointerdown')
+      window.dispatchEvent(new PointerEvent('pointerup'))
+      await button(wrapper, 'Step').trigger('click')
+      await button(wrapper, 'Random').trigger('click')
+      await button(wrapper, 'Clear').trigger('click')
+      expect(gtag).not.toHaveBeenCalled()
+    })
+
+    it('sends lg_start only when Start runs the simulation', async () => {
+      const wrapper = mountLifeGame()
+      try {
+        await wrapper.find('.v-switch input[type="checkbox"]').setValue(true)
+        await button(wrapper, 'Start').trigger('click')
+        expect(sentEvents()).toEqual([
+          { name: 'lg_start', params: { width: 10, height: 10, wrap: true } },
+        ])
+        // Stop is not counted
+        await button(wrapper, 'Stop').trigger('click')
+        expect(gtag).toHaveBeenCalledTimes(1)
+        // Nor is a Start on a board that no longer changes
+        await button(wrapper, 'Clear').trigger('click')
+        await button(wrapper, 'Start').trigger('click')
+        expect(wrapper.text()).toContain('The board is no longer changing.')
+        expect(gtag).toHaveBeenCalledTimes(1)
+      } finally {
+        wrapper.unmount()
+      }
+    })
+
+    it('sends lg_place_pattern with the preset id', async () => {
+      const wrapper = mountLifeGame()
+      await wrapper.findComponent({ name: 'VSelect' }).setValue('pulsar')
+      await button(wrapper, 'Place').trigger('click')
+      expect(sentEvents()).toEqual([
+        { name: 'lg_place_pattern', params: { pattern: 'pulsar' } },
+      ])
+    })
+
+    it('sends lg_copy_link with whether the clipboard took it', async () => {
+      const stub = (writeText: () => Promise<void>) =>
+        Object.defineProperty(navigator, 'clipboard', {
+          value: { writeText },
+          configurable: true,
+        })
+      try {
+        const wrapper = mountLifeGame()
+        stub(() => Promise.resolve())
+        await button(wrapper, 'Copy link').trigger('click')
+        await flushPromises()
+        stub(() => Promise.reject(new Error('denied')))
+        await button(wrapper, 'Copy link').trigger('click')
+        await flushPromises()
+        expect(sentEvents()).toEqual([
+          { name: 'lg_copy_link', params: { success: true } },
+          { name: 'lg_copy_link', params: { success: false } },
+        ])
+      } finally {
+        delete (navigator as { clipboard?: unknown }).clipboard
+      }
+    })
+
+    it('sends lg_open_shared with the size only, not the cells', async () => {
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA&wrap=1')
+      const wrapper = mountLifeGame()
+      await wrapper.vm.$nextTick()
+      expect(sentEvents()).toEqual([
+        { name: 'lg_open_shared', params: { width: 4, height: 3, wrap: true } },
+      ])
+      // A shared link opened in the same tab is counted too
+      window.history.replaceState(null, '', '/#w=4&h=3&c=QuA')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      await wrapper.vm.$nextTick()
+      expect(sentEvents()[1]).toEqual({
+        name: 'lg_open_shared',
+        params: { width: 4, height: 3, wrap: false },
+      })
+      wrapper.unmount()
+    })
+
+    it('sends nothing for an invalid hash', () => {
+      window.history.replaceState(null, '', '/#w=4&h=3&c=Q')
+      mountLifeGame()
+      expect(gtag).not.toHaveBeenCalled()
     })
   })
 })

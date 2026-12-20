@@ -199,6 +199,42 @@ describe('Life Game E2E Tests', () => {
     cell(1, 3).should('have.class', 'live')
   })
 
+  it('should not draw a line to where the pointer comes back onto the board', () => {
+    cy.contains('button', 'Clear').click()
+
+    // Leave the board after (0, 2) and come back in on (9, 7): nothing is
+    // painted between the two (#110)
+    cell(0, 2).trigger('pointerdown', pointer)
+    cy.get('.map').trigger('pointerleave', pointer)
+    cell(9, 7).trigger('pointermove', pointer)
+    cell(9, 5).trigger('pointermove', pointer)
+    cell(9, 5).trigger('pointerup', pointer)
+    cy.get('.box.live').should('have.length', 4)
+    for (const [i, j] of [
+      [0, 2],
+      [9, 5],
+      [9, 6],
+      [9, 7],
+    ]) {
+      cell(i, j).should('have.class', 'live')
+    }
+  })
+
+  it('should follow only the pointer that started the drag', () => {
+    cy.contains('button', 'Clear').click()
+    const second = { ...pointer, pointerId: 2, isPrimary: false }
+
+    // A second finger neither paints nor ends the first one's drag (#110)
+    cell(0, 0).trigger('pointerdown', pointer)
+    cell(5, 5).trigger('pointerdown', second)
+    cell(9, 9).trigger('pointermove', second)
+    cell(9, 9).trigger('pointerup', second)
+    cell(0, 3).trigger('pointermove', pointer)
+    cell(0, 3).trigger('pointerup', pointer)
+    cy.get('.box.live').should('have.length', 4)
+    for (let j = 0; j <= 3; j++) cell(0, j).should('have.class', 'live')
+  })
+
   it('should advance one generation with Step', () => {
     cy.contains('button', 'Step').click()
     cy.contains('Generation: 1').should('be.visible')
@@ -219,6 +255,36 @@ describe('Life Game E2E Tests', () => {
     // eslint-disable-next-line cypress/no-unnecessary-waiting
     cy.wait(1500)
     cy.contains('Generation: 2').should('be.visible')
+  })
+
+  it('should go back to the starting board with Reset', () => {
+    cy.contains('button', 'Reset').should('be.disabled')
+    // Draw a cell of our own, so the board isn't just the initial glider
+    cell(9, 9).click()
+    cy.get('.box.live').should('have.length', 6)
+    cy.contains('button', 'Start').click()
+    cy.contains('Generation: 2').should('be.visible')
+    cy.contains('button', 'Reset').should('not.be.disabled').click()
+    cy.contains('Generation: 0').should('be.visible')
+    cy.contains('button', 'Start').should('be.visible').and('have.focus')
+    cy.contains('button', 'Reset').should('be.disabled')
+    cy.get('.box.live').should('have.length', 6)
+    for (const [i, j] of [
+      [1, 2],
+      [2, 3],
+      [3, 1],
+      [3, 2],
+      [3, 3],
+      [9, 9],
+    ]) {
+      cell(i, j).should('have.class', 'live')
+    }
+    // An edit at generation 0 becomes the board Reset goes back to
+    cell(9, 9).click()
+    cy.contains('button', 'Step').click()
+    cy.contains('button', 'Reset').click()
+    cy.get('.box.live').should('have.length', 5)
+    cell(9, 9).should('have.class', 'death')
   })
 
   it('should say when the board is no longer changing', () => {
@@ -296,8 +362,9 @@ describe('Life Game E2E Tests', () => {
   // like Cypress's default Electron). Cypress.automation() sends the command
   // as soon as it's called, so call it inside cy.then() to run it in queue
   // order (after the focus() before it), not while the test body is queueing
-  // the commands
-  const pressKey = (key: 'Enter' | ' ') => {
+  // the commands. repeats adds that many auto-repeated keyDowns (autoRepeat,
+  // i.e. event.repeat) before the keyUp, as holding the key down does
+  const pressKey = (key: 'Enter' | ' ', repeats = 0) => {
     const keyEvent = {
       key,
       code: key === ' ' ? 'Space' : 'Enter',
@@ -313,6 +380,19 @@ describe('Life Game E2E Tests', () => {
         },
       }),
     )
+    for (let n = 0; n < repeats; n++) {
+      cy.then(() =>
+        Cypress.automation('remote:debugger:protocol', {
+          command: 'Input.dispatchKeyEvent',
+          params: {
+            type: 'keyDown',
+            text: key === ' ' ? ' ' : '\r',
+            autoRepeat: true,
+            ...keyEvent,
+          },
+        }),
+      )
+    }
     cy.then(() =>
       Cypress.automation('remote:debugger:protocol', {
         command: 'Input.dispatchKeyEvent',
@@ -344,6 +424,20 @@ describe('Life Game E2E Tests', () => {
     })
   }
 
+  // Holding Enter makes the browser click the button again on every
+  // auto-repeated keyDown; the board cancels those, so one press is one
+  // toggle (#97). With 3 repeats a toggle per keyDown would end on dead
+  it('should toggle the focused cell once while Enter is held down', () => {
+    cell(0, 0).focus()
+    cell(0, 0).should('have.class', 'death')
+
+    pressKey('Enter', 3)
+    cell(0, 0).should('have.class', 'live')
+    cell(0, 0).should('have.attr', 'aria-pressed', 'true')
+    cy.get('.box.live').should('have.length', 6)
+    cy.focused().should('have.attr', 'aria-label', 'Row 1, column 1')
+  })
+
   it('should restore a shared board from the link', () => {
     // A 4x3 glider (see src/utils/share.ts for the format)
     cy.visit('/#w=4&h=3&c=QuA')
@@ -351,6 +445,27 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box.live').should('have.length', 5)
     cy.get('.box').eq(1).should('have.class', 'live')
     cy.get('.box').eq(0).should('have.class', 'death')
+  })
+
+  it('should say so when a shared link is cut off', () => {
+    // A 4x3 glider's link with the end of its cells cut off
+    cy.visit('/#w=4&h=3&c=Q')
+    cy.get('.copy-message')
+      .should('be.visible')
+      .and('contain.text', "This link's board couldn't be read")
+      .parent()
+      .should('have.attr', 'role', 'status')
+    // The glider stays, and the broken link is dropped from the address bar
+    cy.get('.box').should('have.length', 100)
+    cy.get('.box.live').should('have.length', 5)
+    cy.location('hash').should('equal', '')
+  })
+
+  it('should not mention a link for an unrelated hash', () => {
+    cy.visit('/#about')
+    cy.get('.box').should('have.length', 100)
+    cy.get('.copy-message').should('not.exist')
+    cy.location('hash').should('equal', '#about')
   })
 
   it('should put the board into the URL with Copy link', () => {
@@ -392,6 +507,27 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box').should('have.length', 100)
   })
 
+  it("should link to this site's own privacy policy", () => {
+    // have.attr / not.have.attr change the subject to the attribute's value
+    // (undefined for a missing one), so query the link again before clicking
+    cy.contains('a', 'Privacy Policy').should('have.attr', 'href', '/privacy/')
+    cy.contains('a', 'Privacy Policy').should('not.have.attr', 'target')
+    cy.contains('a', 'Privacy Policy').click()
+    cy.location('pathname').should('equal', '/privacy/')
+    cy.get('link[rel="canonical"]').should(
+      'have.attr',
+      'href',
+      'https://life-game-vue.nulltemp.com/privacy/',
+    )
+    cy.contains('h1', 'プライバシーポリシー')
+    cy.get('#en').should('have.attr', 'lang', 'en')
+    cy.contains('a', "Go to Conway's Game of Life").should(
+      'have.attr',
+      'href',
+      '/',
+    )
+  })
+
   it('should have a noindex not-found page', () => {
     cy.visit('/404.html')
     cy.get('meta[name="robots"]').should('have.attr', 'content', 'noindex')
@@ -402,6 +538,106 @@ describe('Life Game E2E Tests', () => {
     )
   })
 
+  // vite preview ignores _headers, so check the served file's rules instead
+  // of the response headers (#87)
+  it('should set the Cloudflare response header rules in _headers', () => {
+    cy.request('/_headers').then((response) => {
+      // Path line (unindented) -> its indented header lines
+      const rules: Record<string, string[]> = {}
+      let path: string | null = null
+      for (const line of String(response.body).split('\n')) {
+        if (/^\s*(#|$)/.test(line)) continue
+        if (/^\s/.test(line)) {
+          expect(path, `header outside a path block: ${line}`).not.to.equal(
+            null,
+          )
+          rules[path as string].push(line.trim())
+        } else {
+          path = line.trim()
+          rules[path] = rules[path] ?? []
+        }
+      }
+      expect(rules['/*']).to.include.members([
+        'X-Content-Type-Options: nosniff',
+        'Referrer-Policy: strict-origin-when-cross-origin',
+        'X-Frame-Options: DENY',
+      ])
+      // The CSP (#98): scripts only from this site (ga.js, not inline) and
+      // gtag.js's host, data sent only here and to GA4's hosts
+      const csp = rules['/*'].filter(
+        (line) => line.indexOf('Content-Security-Policy: ') === 0,
+      )
+      expect(csp, 'Content-Security-Policy on /*').to.have.length(1)
+      const directives = csp[0]
+        .replace('Content-Security-Policy: ', '')
+        .split(';')
+        .map((directive) => directive.trim())
+      const ga =
+        'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com'
+      expect(directives).to.have.members([
+        "default-src 'self'",
+        "script-src 'self' https://*.googletagmanager.com",
+        `connect-src 'self' ${ga}`,
+        "img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com",
+        // Vuetify inserts its theme as a <style> element at run time
+        "style-src 'self' 'unsafe-inline'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+      ])
+      // Only the hashed files may be cached for good, not the HTML
+      expect(rules['/*'].join('\n')).not.to.contain('immutable')
+      expect(rules['/assets/*']).to.include(
+        'Cache-Control: public, max-age=31536000, immutable',
+      )
+    })
+  })
+
+  // cypress/support/hostingHeaders.ts adds _headers' CSP to every page and
+  // fails a test on any violation (#104); check that it is really enforced and
+  // that violations are caught, on both pages
+  for (const path of ['/', '/404.html']) {
+    it(`should run ${path} under the CSP from _headers`, () => {
+      cy.visit(path)
+      cy.document().then((doc) => {
+        // img-src has no data:, and script-src allows no inline scripts
+        const image = doc.createElement('img')
+        image.src =
+          'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+        doc.body.appendChild(image)
+        const script = doc.createElement('script')
+        script.textContent = 'window.__inlineScriptRan = true'
+        doc.body.appendChild(script)
+      })
+      cy.window().its('__inlineScriptRan', { log: false }).should('not.exist')
+      // Wait for both reports, then forget them so afterEach doesn't fail
+      cy.cspViolations()
+        .should((violations) => {
+          expect(violations.join('\n')).to.contain('img-src blocked data')
+          expect(violations.join('\n')).to.contain('script-src')
+        })
+        .then((violations) => {
+          violations.length = 0
+        })
+    })
+  }
+
+  it('should build a sitemap that robots.txt points at', () => {
+    cy.request('/sitemap.xml').then((response) => {
+      expect(response.status).to.equal(200)
+      const body = String(response.body)
+      expect(body).to.contain('<loc>https://life-game-vue.nulltemp.com/</loc>')
+      expect(body).to.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
+    })
+    cy.request('/robots.txt')
+      .its('body')
+      .should(
+        'match',
+        /^Sitemap: https:\/\/life-game-vue\.nulltemp\.com\/sitemap\.xml$/m,
+      )
+  })
+
   it('should have working GitHub link', () => {
     cy.get('a[href*="github.com"]').should('have.attr', 'target', '_blank')
   })
@@ -410,7 +646,6 @@ describe('Life Game E2E Tests', () => {
     for (const href of [
       'https://github.com/nulltemp/life-game-vue',
       'https://ko-fi.com/nulltemp',
-      'https://nulltemp.com/privacy/',
     ]) {
       cy.get(`a[href="${href}"]`).within(() => {
         // Visually hidden text for screen readers, plus a visible icon
@@ -469,5 +704,56 @@ describe('Life Game E2E Tests', () => {
     cy.get('.box').eq(31).should('have.class', 'live')
     cy.get('.box').eq(32).should('have.class', 'live')
     cy.get('.box').eq(33).should('have.class', 'live')
+  })
+
+  // RLE import and export (#101)
+  it('should load a pasted RLE pattern and report invalid ones', () => {
+    cy.contains('button', 'Start').click()
+    cy.get('.rle-input textarea').as('rle')
+    cy.get('@rle').should('have.attr', 'aria-label', 'RLE pattern')
+    // Gosper glider gun as LifeWiki hands it out, comment line included
+    cy.get('@rle').type(
+      '#N Gosper glider gun{enter}x = 36, y = 9, rule = B3/S23{enter}' +
+        '24bo$22bobo$12b2o6b2o12b2o$11bo3bo4b2o12b2o$2o8bo5bo3b2o$' +
+        '2o8bo3bob2o4bobo$10bo5bo7bo$11bo3bo$12b2o!',
+      { delay: 0 },
+    )
+    cy.contains('button', 'Load RLE').click()
+    cy.get('.box').should('have.length', 10 * 40)
+    cy.get('.box.live').should('have.length', 36)
+    cy.contains('button', 'Start').should('be.visible')
+    cy.contains('Generation: 0').should('be.visible')
+    cy.get('.rle-message')
+      .should('have.text', 'Loaded a 36×9 pattern.')
+      .parent()
+      .should('have.attr', 'role', 'status')
+
+    // Another rule is refused and the board stays as it is
+    cy.get('@rle').clear()
+    cy.get('@rle').type('x = 3, y = 3, rule = B36/S23{enter}bo$2bo$3o!', {
+      delay: 0,
+    })
+    cy.get('.rle-message').should('not.exist')
+    cy.contains('button', 'Load RLE').click()
+    cy.get('.rle-message').should('contain', 'B36/S23')
+    cy.get('.box.live').should('have.length', 36)
+  })
+
+  it('should copy the board as RLE with Copy RLE', () => {
+    // Headless browsers may refuse the real clipboard, so stub it
+    cy.visit('/', {
+      onBeforeLoad(win) {
+        Object.defineProperty(win.navigator, 'clipboard', {
+          value: { writeText: cy.stub().as('writeText').resolves() },
+          configurable: true,
+        })
+      },
+    })
+    cy.contains('button', 'Copy RLE').click()
+    cy.get('@writeText').should(
+      'have.been.calledOnceWith',
+      'x = 3, y = 3, rule = B3/S23\nbo$2bo$3o!\n',
+    )
+    cy.contains('RLE copied to the clipboard.').should('be.visible')
   })
 })

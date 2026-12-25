@@ -572,8 +572,10 @@ describe('Life Game E2E Tests', () => {
         .replace('Content-Security-Policy: ', '')
         .split(';')
         .map((directive) => directive.trim())
+      // *.analytics.google.com doesn't match analytics.google.com itself, so
+      // Google's CSP guide asks for *.google.com
       const ga =
-        'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com'
+        'https://*.google-analytics.com https://*.analytics.google.com https://*.google.com https://*.googletagmanager.com'
       expect(directives).to.have.members([
         "default-src 'self'",
         "script-src 'self' https://*.googletagmanager.com",

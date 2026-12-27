@@ -98,3 +98,14 @@ npm run test:e2e
 ```sh
 npm run lint
 ```
+
+## Moving to Cloudflare Workers (#123)
+
+Production is still Cloudflare Pages (the `master` branch). `wrangler.jsonc` serves the same `dist/` from Workers; switch over in this order:
+
+1. In the Cloudflare dashboard, create the Worker `life-game-vue` connected to this repository: production branch `master`, no build command, deploy command `npx wrangler deploy`, and `npx wrangler preview` for the other branches.
+2. Check the pages, the 404 page and the response headers on its `*.workers.dev` URL.
+3. Remove the custom domain `life-game-vue.nulltemp.com` (and any CNAME left) from Pages, then add it to the Worker's Domains right away; the site may be unreachable in between.
+4. Add `routes` (`custom_domain: true`) and `"workers_dev": false` to `wrangler.jsonc`, and update the docs that mention Cloudflare Pages.
+
+To roll back, move the domain back to Pages; keep the Pages project until the switch is verified. Locally, `npx wrangler dev` also applies `_headers` and the 404 page, and `npx wrangler deploy --dry-run` checks the upload without deploying.

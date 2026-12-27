@@ -9,7 +9,12 @@ import pluginCypress from 'eslint-plugin-cypress'
 import prettierConfig from '@vue/eslint-config-prettier'
 
 export default defineConfigWithVueTs(
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**']),
+  globalIgnores([
+    '**/dist/**',
+    '**/.wrangler/**',
+    '**/dist-ssr/**',
+    '**/coverage/**',
+  ]),
   {
     name: 'app/files-to-lint',
     files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,vue}'],

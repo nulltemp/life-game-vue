@@ -1,4 +1,4 @@
-# Cloudflare response headers (https://developers.cloudflare.com/pages/configuration/headers/)
+# Cloudflare response headers (https://developers.cloudflare.com/workers/static-assets/headers/)
 # The Content-Security-Policy (#98) allows scripts only from this site (the
 # GA snippet is public/ga.js, not inline) and gtag.js's host, and sends data
 # only to this site and GA4's hosts. style-src needs 'unsafe-inline', since

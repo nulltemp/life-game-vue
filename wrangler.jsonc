@@ -1,9 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Static-assets-only Worker (no Worker script). The production domain is added in routes when switching over from
-  // Cloudflare Pages (#123). Without pages_build_output_dir, Pages deployments don't use this file's settings.
+  // Static-assets-only Worker (no Worker script) that serves production (#123).
   "name": "life-game-vue",
   "compatibility_date": "2026-09-28",
+  "routes": [{ "pattern": "life-game-vue.nulltemp.com", "custom_domain": true }],
+  // Production is served only from the custom domain, not from *.workers.dev.
+  "workers_dev": false,
+  // Keeps the *.workers.dev Preview URLs of the other branches, whose default follows workers_dev.
+  "preview_urls": true,
   "assets": {
     "directory": "./dist",
     // Unknown paths get dist/404.html with status 404.

@@ -105,4 +105,4 @@ Production (https://life-game-vue.nulltemp.com/) is served by the Cloudflare Wor
 
 Locally, `npx wrangler dev` also applies `public/_headers` and the 404 page, and `npx wrangler deploy --dry-run` checks the upload without deploying.
 
-The site moved from Cloudflare Pages in December 2026 (#123). While the Pages project still exists, rolling back means removing the domain from the Worker and adding it back to Pages.
+The site moved from Cloudflare Pages in December 2026 (#123), and the Pages project has been deleted. To roll back, restore an earlier version from the Worker's Deployments in the Cloudflare dashboard, or revert the change on `master`.
